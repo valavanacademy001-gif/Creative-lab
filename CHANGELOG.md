@@ -1,5 +1,14 @@
 # Changelog — Creative Lab™ by Valavan Academy
 
+## [1.1.0] — 2026-12-04
+### Added
+- **Bento UI Overhaul & Navigation:** Unified all Student, Trainer, and Admin views around the `#F5F5F5` Bento card system with `#E7FA8C` Lime, `#F3834E` Coral, and `#FCE4D4` Peach highlights, fixed dark/light `ThemeToggle`, sticky floating obsidian sidebar rail (`lg:z-30`) with spring `layoutId` pill animation, and compact dark atmospheric `<BentoGameCard />` tiles.
+- **4 Designer-Craft Games:** Added `Kern Master` (`kern-master`), `Foney Font` (`foney-font`), `Can't Unsee UI` (`cant-unsee-ui`), and `Optical Center & Hex Eye` (`optical-hex-eye`) with server-side deterministic scoring.
+- **Pen Tool Master (`pen-master`):** Built real-time Photoshop-style SVG Bézier & image cut-out trainer (`PenToolGame`, `PenDemoOverlay`, `PenCutoutLayer`, `bezier-levels.ts`):
+  - **60 Organized Stages (20 per level):** 20 Beginner geometry & smooth-curve stages, 20 Intermediate product-object & person-bust cut-outs, and 20 Advanced multi-curve vehicle/object & full-body person action cut-outs.
+  - **Live Photoshop Toolset:** Custom Pen Nib, Direct Selection (`Ctrl`), Convert Point (`Alt`), and 45° Angle Snap (`Shift`) cursors, smart angle HUD, edge-to-edge un-clamped canvas tracking, fullscreen toggle, in-canvas circular telemetry rings, live transparency checkerboard cut-out reveal, and isolated 60fps 1.5x Auto-Guide Demo (`Replay Guide` & `Clear Object` auto-replay).
+- **Project Issues & QA:** Set up tracked GitHub Issues (`#1`–`#5` closed completed milestones, `#6`–`#9` open roadmap tasks) and expanded Vitest test suite to 16 passing assertions across 4 test files (`typecheck` and `eslint` clean).
+
 ## [1.0.0] — 2026-12-03
 ### Added
 - **Project Foundation (Phase 0):** Next.js 15 App Router, TypeScript, Tailwind CSS v4, Framer Motion, Lucide React, PWA manifest & service worker (`/offline` fallback), and reusable design system tokens.

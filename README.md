@@ -10,8 +10,11 @@ Creative Lab™ is a responsive, PWA-enabled gamified creative learning platform
 ## Core Experiences
 
 1. **Student Application (`/student`)**
-   - Gamified home dashboard with level progression (Levels 1–6), verified XP, streaks, today's mission, recommended games, achievements, and weekly rank preview.
-   - **8 Interactive Thinking Games**: Shape Master, Word Connect, Visual Detective, Colour Quest, Font Personality, Design Doctor, Story Builder, and Pattern Breaker — powered by an extensible Game Engine.
+   - Bento UI home dashboard (`#F5F5F5` canvas, sticky `#111113` floating pill navigation rail, `#E7FA8C` Lime / `#F3834E` Coral / `#FCE4D4` Peach accents, and dark/light theme support) with Levels 1–6, verified XP, streaks, daily mission, achievements, and weekly rank preview.
+   - **13 Interactive Creative & Designer-Craft Games**:
+     - *Core Thinking Games (8):* Shape Master, Word Connect, Visual Detective, Colour Quest, Font Personality, Design Doctor, Story Builder, and Pattern Breaker.
+     - *Designer-Craft Games (4):* Kern Master, Foney Font, Can't Unsee UI, and Optical Center & Hex Eye.
+     - *Vector & Masking Studio (`pen-master`):* **Pen Tool Master** — real-time Photoshop-style SVG Bézier & image cut-out trainer featuring **60 progressive stages** (20 Beginner fundamentals, 20 Intermediate object & portrait-bust cut-outs, 20 Advanced multi-curve & full-body person cut-outs), `Shift`/`Alt`/`Ctrl` interactive mechanics, 1.5x Auto-Guide Demo walkthroughs, circular telemetry gauges, and fullscreen mode.
    - **Daily & Weekly Missions**: Real-world creative challenges with file/photo/video uploads and trainer feedback.
    - **Classroom QR Integration (`/student/qr`)**: Camera QR scanning + manual session code check-in for offline classroom activities.
    - **Verified Leaderboards (`/student/leaderboard`)**: Weekly, Monthly, All-Time, and Most Improved rankings computed from verified XP transactions.
