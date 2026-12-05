@@ -12,6 +12,7 @@ import {
   Layers,
 } from "lucide-react";
 import { getAuthContext, getHomeRouteForRole } from "@/lib/auth/rbac";
+import { isStaticDemo } from "@/lib/env";
 import { GAME_REGISTRY } from "@/lib/game-engine/registry";
 import { LEVEL_THRESHOLDS } from "@/lib/gamification/levels";
 import { Card, Badge } from "@/components/ui/DesignSystem";
@@ -86,7 +87,11 @@ export default async function HomePage() {
                   Open Student Dashboard <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
-                  href="/lms/launch?name=Aarav&email=aarav@valavan.academy"
+                  href={
+                    isStaticDemo()
+                      ? "/student"
+                      : "/lms/launch?name=Aarav&email=aarav@valavan.academy"
+                  }
                   className="inline-flex items-center gap-2 rounded-full bg-[#F47A42] px-6 py-3 text-sm font-bold text-white hover:bg-[#E56328] transition-colors"
                 >
                   Launch via Zoho TrainerCentral LMS <ArrowRight className="h-4 w-4" />

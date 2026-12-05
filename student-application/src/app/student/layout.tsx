@@ -5,11 +5,14 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { LMS_COOKIE_NAME, parseLmsCookie } from "@/lib/lms/session";
 import { PREVIEW_STUDENT_PROFILE } from "@/lib/preview/ui-preview-data";
 import { AppShell } from "@/components/layout/AppShell";
+import { isStaticDemo } from "@/lib/env";
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
   const { configured, profile } = await requireRole(["student", "admin"]);
-  const cookieStore = await cookies();
-  const lmsContext = parseLmsCookie(cookieStore.get(LMS_COOKIE_NAME)?.value);
+  // Static demo has no request cookies; reading them would force server rendering
+  const lmsContext = isStaticDemo()
+    ? null
+    : parseLmsCookie((await cookies()).get(LMS_COOKIE_NAME)?.value);
   const lmsReturnUrl =
     lmsContext?.returnUrl ?? process.env.NEXT_PUBLIC_ZOHO_LMS_URL ?? null;
 

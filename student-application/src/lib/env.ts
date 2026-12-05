@@ -46,3 +46,11 @@ export function getMissingEnvReport(): {
     aiProviderKey: isAIConfigured(),
   };
 }
+
+/**
+ * True only in the GitHub Pages demo build (static export, no server).
+ * Set NEXT_PUBLIC_STATIC_DEMO=1 at build time — see scripts/build-static-demo.mjs.
+ */
+export function isStaticDemo(): boolean {
+  return process.env.NEXT_PUBLIC_STATIC_DEMO === "1";
+}

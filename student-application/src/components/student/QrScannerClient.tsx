@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
+import { useSearchParams } from "next/navigation";
 import { Camera, QrCode, Upload, CheckCircle2 } from "lucide-react";
 import { AlertBanner, Button, Card } from "@/components/ui/DesignSystem";
 
@@ -12,7 +13,11 @@ export function QrScannerClient({
   initialToken?: string;
   previewMode?: boolean;
 }) {
-  const [tokenOrCode, setTokenOrCode] = useState(initialToken || (previewMode ? "VL-STUDIO" : ""));
+  // A QR deep link arrives as ?token=… on this page
+  const urlToken = useSearchParams().get("token") ?? undefined;
+  const [tokenOrCode, setTokenOrCode] = useState(
+    initialToken || urlToken || (previewMode ? "VL-STUDIO" : "")
+  );
   const [submissionText, setSubmissionText] = useState("");
   const [isGroup, setIsGroup] = useState(false);
   const [fileUrls, setFileUrls] = useState<string[]>([]);

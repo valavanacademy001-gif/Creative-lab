@@ -19,7 +19,8 @@ export const metadata: Metadata = {
   title: "Creative Lab™ by Valavan Academy",
   description:
     "Train Your Brain. Unlock Your Creativity. An interactive gamified creative learning platform by Valavan Academy.",
-  manifest: "/manifest.webmanifest",
+  // PWA manifest/service worker are skipped in the GitHub Pages demo
+  manifest: process.env.NEXT_PUBLIC_STATIC_DEMO === "1" ? undefined : "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

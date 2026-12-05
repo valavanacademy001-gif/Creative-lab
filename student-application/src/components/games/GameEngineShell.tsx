@@ -16,6 +16,9 @@ import {
 import type { DifficultyLevel, GameLifecycleState } from "@/types/database";
 import type { GameRegistryItem } from "@/lib/game-engine/types";
 import { AlertBanner, Badge, Button, Card } from "@/components/ui/DesignSystem";
+import { isStaticDemo } from "@/lib/env";
+import { scoreGameAttemptServerSide } from "@/lib/game-engine/scoring";
+import { calculateLevelProgress } from "@/lib/gamification/levels";
 import { ShapeMasterGame } from "./implementations/ShapeMasterGame";
 import { WordConnectGame } from "./implementations/WordConnectGame";
 import { VisualDetectiveGame } from "./implementations/VisualDetectiveGame";
@@ -171,6 +174,25 @@ export function GameEngineShell({
 
     try {
       const elapsed = game.timeLimitsSeconds[difficulty] - timeRemaining;
+
+      // GitHub Pages demo has no server: score in the browser, same maths as /api/games/preview-score
+      if (isStaticDemo()) {
+        const verified = scoreGameAttemptServerSide(game.slug, difficulty, game.baseXp, payload);
+        const level = calculateLevelProgress(1850 + verified.xpAwarded);
+        setOutcome({
+          score: verified.score,
+          maxScore: verified.maxScore,
+          xpAwarded: verified.xpAwarded,
+          feedback: `${verified.feedback} (Demo mode — XP is not saved)`,
+          newTotalXp: level.totalXp,
+          newLevel: level.level,
+          newLevelName: level.name,
+        });
+        setCompletedDifficulties((prev) => ({ ...prev, [difficulty]: true }));
+        setLifecycle("completed");
+        return;
+      }
+
       const endpoint = previewMode ? "/api/games/preview-score" : "/api/games/submit";
       const res = await fetch(endpoint, {
         method: "POST",
@@ -207,6 +229,11 @@ export function GameEngineShell({
     if (!buddyPrompt.trim()) return;
     setBuddyLoading(true);
     setBuddyReply(null);
+    if (isStaticDemo()) {
+      setBuddyReply("AI Creative Buddy is not available in the demo. Try looking at the problem from an opposite angle!");
+      setBuddyLoading(false);
+      return;
+    }
     try {
       const res = await fetch("/api/ai/buddy", {
         method: "POST",

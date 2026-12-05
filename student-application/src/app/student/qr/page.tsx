@@ -1,12 +1,8 @@
+import { Suspense } from "react";
 import { isSupabaseConfigured } from "@/lib/env";
 import { QrScannerClient } from "@/components/student/QrScannerClient";
 
-export default async function StudentQrPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ token?: string }>;
-}) {
-  const { token } = await searchParams;
+export default function StudentQrPage() {
   const configured = isSupabaseConfigured();
 
   return (
@@ -18,7 +14,10 @@ export default async function StudentQrPage({
           physical creative activities.
         </p>
       </div>
-      <QrScannerClient initialToken={token} previewMode={!configured} />
+      {/* ?token= is read client-side inside QrScannerClient */}
+      <Suspense fallback={null}>
+        <QrScannerClient previewMode={!configured} />
+      </Suspense>
     </div>
   );
 }

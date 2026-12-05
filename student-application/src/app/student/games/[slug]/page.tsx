@@ -1,9 +1,15 @@
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
-import { getRegisteredGameBySlug } from "@/lib/game-engine/registry";
+import { GAME_REGISTRY, getRegisteredGameBySlug } from "@/lib/game-engine/registry";
 import { GameEngineShell } from "@/components/games/GameEngineShell";
 import type { GameRegistryItem } from "@/lib/game-engine/types";
+
+// Pre-render every built-in game (required for the static GitHub Pages demo).
+// Games that exist only in the database are still rendered on demand by the server.
+export function generateStaticParams() {
+  return GAME_REGISTRY.map((g) => ({ slug: g.slug }));
+}
 
 export default async function PlayGamePage({
   params,
