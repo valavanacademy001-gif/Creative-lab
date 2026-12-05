@@ -160,7 +160,11 @@ export function GamesAccordionStack({ games }: { games: GameShowcaseItem[] }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const wheelAccRef = useRef(0);
   const lastStepTimeRef = useRef(0);
-  const swipeStartXRef = useRef<number | null>(null);
+  const dragStartXRef = useRef<number | null>(null);
+  const dragPointerIdRef = useRef<number | null>(null);
+  const didDragRef = useRef(false);
+  const [dragX, setDragX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
   const [stageWidth, setStageWidth] = useState(1060);
   const [activeIdx, setActiveIdx] = useState(() =>
     games.length >= 5 ? 2 : Math.floor(games.length / 2)
@@ -239,25 +243,67 @@ export function GamesAccordionStack({ games }: { games: GameShowcaseItem[] }) {
   const isCompact = stageWidth < 640;
   const centerGap = isCompact ? Math.max(108, stageWidth * 0.32) : Math.min(232, stageWidth * 0.22);
   const fanStep = isCompact ? 30 : Math.min(54, stageWidth * 0.052);
+  const DRAG_START_THRESHOLD = 6;
+  const DRAG_SWITCH_THRESHOLD = 40;
+
+  const goTo = (idx: number) => setActiveIdx(Math.max(0, Math.min(games.length - 1, idx)));
+
+  const endDrag = (target: HTMLDivElement, pointerId: number) => {
+    if (dragPointerIdRef.current === pointerId && target.hasPointerCapture(pointerId)) {
+      target.releasePointerCapture(pointerId);
+    }
+    if (didDragRef.current) {
+      // One drag = one card, same as the arrow buttons
+      if (Math.abs(dragX) > DRAG_SWITCH_THRESHOLD) goTo(clampedActiveIdx + (dragX < 0 ? 1 : -1));
+    }
+    dragStartXRef.current = null;
+    dragPointerIdRef.current = null;
+    setDragX(0);
+    setIsDragging(false);
+  };
 
   return (
     <div className="relative isolate z-10 space-y-2.5 pt-2">
       {/* Fanned Coverflow Card Deck Stage in Home Page Bento Palette */}
       <div
         ref={stageRef}
-        onTouchStart={(e) => {
-          swipeStartXRef.current = e.touches[0]?.clientX ?? null;
+        // Mouse drag + touch swipe (pointer events cover both)
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          dragStartXRef.current = e.clientX;
+          dragPointerIdRef.current = e.pointerId;
+          didDragRef.current = false;
         }}
-        onTouchEnd={(e) => {
-          if (swipeStartXRef.current === null) return;
-          const endX = e.changedTouches[0]?.clientX ?? swipeStartXRef.current;
-          const diff = endX - swipeStartXRef.current;
-          swipeStartXRef.current = null;
-          if (Math.abs(diff) > 36) {
-            setActiveIdx((i) => Math.max(0, Math.min(games.length - 1, i + (diff < 0 ? 1 : -1))));
+        onPointerMove={(e) => {
+          if (dragStartXRef.current === null || dragPointerIdRef.current !== e.pointerId) return;
+          const dx = e.clientX - dragStartXRef.current;
+          if (!didDragRef.current) {
+            if (Math.abs(dx) < DRAG_START_THRESHOLD) return;
+            didDragRef.current = true;
+            setIsDragging(true);
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }
+          // Resist dragging past the first / last card
+          const atEdge =
+            (dx > 0 && clampedActiveIdx === 0) ||
+            (dx < 0 && clampedActiveIdx === games.length - 1);
+          setDragX(atEdge ? dx * 0.25 : dx);
+        }}
+        onPointerUp={(e) => endDrag(e.currentTarget, e.pointerId)}
+        onPointerCancel={(e) => endDrag(e.currentTarget, e.pointerId)}
+        onClickCapture={(e) => {
+          // A drag should never also count as a click on a card or the Play button
+          if (didDragRef.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            didDragRef.current = false;
           }
         }}
-        className="relative flex h-[310px] w-full items-center justify-center overflow-hidden py-3 select-none sm:h-[336px]"
+        onDragStart={(e) => e.preventDefault()}
+        style={{ touchAction: "pan-y" }}
+        className={`relative flex h-[310px] w-full items-center justify-center overflow-hidden py-3 select-none sm:h-[336px] ${
+          isDragging ? "cursor-grabbing" : "cursor-grab"
+        }`}
       >
         {games.map((game, idx) => {
           const offset = idx - clampedActiveIdx;
@@ -292,27 +338,31 @@ export function GamesAccordionStack({ games }: { games: GameShowcaseItem[] }) {
               onClick={() => {
                 if (isCenter) {
                   router.push(`/student/games/${game.slug}`);
+                } else {
+                  // Side card: bring it to the centre straight away
+                  goTo(idx);
                 }
               }}
               initial={false}
               animate={{
-                x: translateX,
+                // Only the centre card follows the pointer; the rest of the deck stays put
+                x: isCenter ? dragX : translateX,
                 y: translateY,
-                rotate: rotateDeg,
+                rotate: isCenter ? dragX * 0.04 : rotateDeg,
                 scale,
                 opacity: visible ? 1 : 0,
               }}
-              transition={{
-                type: "spring",
-                stiffness: 290,
-                damping: 26,
-                mass: 0.9,
-              }}
+              transition={
+                isDragging && isCenter
+                  ? { duration: 0 }
+                  : { type: "tween", ease: [0.22, 1, 0.36, 1], duration: 0.22 }
+              }
               style={{
                 zIndex,
                 pointerEvents: visible ? "auto" : "none",
+                willChange: "transform",
               }}
-              className={`absolute flex h-[264px] w-[204px] cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border p-4 shadow-[0_14px_34px_rgba(17,17,19,0.09)] sm:h-[286px] sm:w-[228px] sm:p-5 ${style.card} ${
+              className={`absolute flex h-[264px] w-[204px] flex-col justify-between overflow-hidden rounded-[24px] border p-4 shadow-[0_14px_34px_rgba(17,17,19,0.09)] sm:h-[286px] sm:w-[228px] sm:p-5 ${style.card} ${
                 isCenter ? "ring-1 ring-[#111113]/10 dark:ring-white/15" : ""
               }`}
             >
