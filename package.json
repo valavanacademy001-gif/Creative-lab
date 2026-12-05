@@ -1,16 +1,21 @@
 {
   "name": "creative-lab-valavan",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "Creative Lab™ by Valavan Academy — Gamified Creative Learning Platform",
+  "description": "Creative Lab™ by Valavan Academy — Student Application (localhost:3000) & Admin Website (localhost:3001)",
+  "workspaces": [
+    "student-application",
+    "admin"
+  ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "dev:student": "npm --workspace=student-application run dev",
+    "dev:admin": "npm --workspace=admin run dev",
+    "build:student": "npm --workspace=student-application run build",
+    "build:admin": "npm --workspace=admin run build",
+    "build": "npm --workspace=student-application run build && npm --workspace=admin run build",
+    "typecheck": "npm --workspace=student-application run typecheck && npm --workspace=admin run typecheck",
+    "lint": "npm --workspace=student-application run lint && npm --workspace=admin run lint",
+    "test": "npm --workspace=student-application run test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

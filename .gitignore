@@ -1,14 +1,12 @@
 # Dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 
 # Next.js
-/.next/
-/out/
-
-# Production
-/build
+.next/
+out/
+build/
 
 # Environment files
 .env

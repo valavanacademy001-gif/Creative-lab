@@ -1,21 +1,19 @@
 # Changelog — Creative Lab™ by Valavan Academy
 
+## [1.2.0] — 2026-12-04
+### Changed
+- **Split Into Two Standalone Websites + Zoho TrainerCentral LMS Integration:**
+  - Separated codebase into standalone **Student Application Website** (`student-application/`, `http://localhost:3000`) and **Admin Website** (`admin/`, `http://localhost:3001`).
+  - Removed the redundant Trainer Studio (`/trainer`) portal and docs, integrating single-click launch support (`/lms/launch`) from **Zoho TrainerCentral LMS**.
+- **Kern Master Studio Upgrade:** Expanded to 30 wordmarks across Beginner / Intermediate / Advanced with full-screen studio canvas, direct pointer drag, `Done` -> `Score XX/100` reveal, locked post-Done edits until `Reset Word`, and Beginner-only pixel/lock guides.
+- **Explore Games Fanned Card Deck:** Styled cards in the Home Bento palette with smooth Framer Motion fanned coverflow animation, viewport-locked vertical scroll, and mouse-wheel card navigation.
+- **Unified Back Navigation:** Updated `GameEngineShell` across all games so clicking Back inside a play session steps cleanly back to the game's difficulty selection screen.
+
 ## [1.1.0] — 2026-12-04
 ### Added
-- **Bento UI Overhaul & Navigation:** Unified all Student, Trainer, and Admin views around the `#F5F5F5` Bento card system with `#E7FA8C` Lime, `#F3834E` Coral, and `#FCE4D4` Peach highlights, fixed dark/light `ThemeToggle`, sticky floating obsidian sidebar rail (`lg:z-30`) with spring `layoutId` pill animation, and compact dark atmospheric `<BentoGameCard />` tiles.
-- **4 Designer-Craft Games:** Added `Kern Master` (`kern-master`), `Foney Font` (`foney-font`), `Can't Unsee UI` (`cant-unsee-ui`), and `Optical Center & Hex Eye` (`optical-hex-eye`) with server-side deterministic scoring.
-- **Pen Tool Master (`pen-master`):** Built real-time Photoshop-style SVG Bézier & image cut-out trainer (`PenToolGame`, `PenDemoOverlay`, `PenCutoutLayer`, `bezier-levels.ts`):
-  - **60 Organized Stages (20 per level):** 20 Beginner geometry & smooth-curve stages, 20 Intermediate product-object & person-bust cut-outs, and 20 Advanced multi-curve vehicle/object & full-body person action cut-outs.
-  - **Live Photoshop Toolset:** Custom Pen Nib, Direct Selection (`Ctrl`), Convert Point (`Alt`), and 45° Angle Snap (`Shift`) cursors, smart angle HUD, edge-to-edge un-clamped canvas tracking, fullscreen toggle, in-canvas circular telemetry rings, live transparency checkerboard cut-out reveal, and isolated 60fps 1.5x Auto-Guide Demo (`Replay Guide` & `Clear Object` auto-replay).
-- **Project Issues & QA:** Set up tracked GitHub Issues (`#1`–`#5` closed completed milestones, `#6`–`#9` open roadmap tasks) and expanded Vitest test suite to 16 passing assertions across 4 test files (`typecheck` and `eslint` clean).
+- **Bento UI Overhaul & Navigation:** Unified views around `#F5F5F5` Bento cards with `#E7FA8C` Lime, `#F3834E` Coral, and `#FCE4D4` Peach highlights and sticky obsidian pill navigation rail.
+- **4 Designer-Craft Games + 60-Stage Pen Tool Master (`pen-master`):** Built real-time Photoshop-style SVG Bézier trainer across 20 Beginner, 20 Intermediate, and 20 Advanced stages with 1.5x Auto-Guide Demo.
 
 ## [1.0.0] — 2026-12-03
 ### Added
-- **Project Foundation (Phase 0):** Next.js 15 App Router, TypeScript, Tailwind CSS v4, Framer Motion, Lucide React, PWA manifest & service worker (`/offline` fallback), and reusable design system tokens.
-- **PostgreSQL & RLS Schema:** Complete 34+ table relational schema, RLS policies, private `creative-submissions` storage bucket, and server-side PL/pgSQL functions (`award_xp`, `calculate_level_from_xp`, `update_student_streak`, `unlock_eligible_achievements`, `get_leaderboard`, `get_most_improved_leaderboard`).
-- **Auth & RBAC (Phase 1):** `/auth/login`, `/auth/reset-password`, `/auth/update-password`, `/auth/callback`, `/api/auth/logout`, and Next.js middleware + server role guards.
-- **Student Experience (Phase 2):** Home dashboard, Explore Games, Daily & Weekly Missions with file uploads, Classroom QR scanner/join, Leaderboards (Weekly, Monthly, All-Time, Most Improved), 6-Axis Creativity Analytics + *My Creative Universe* portfolio, Achievements & 6 Quest Worlds, and XP ledger profile.
-- **Trainer & Admin Dashboards (Phase 3, 5, 6, 7, 8):** 100-mark rubric submission reviewer, HMAC-signed QR generator, user & batch provisioning, game manager, no-code Challenge Builder, manual XP adjustments, audit logs, and platform settings.
-- **Creative Game Engine (Phase 4):** Extensible registry, lifecycle shell, server-side deterministic scoring, anti-replay XP farming protection, and all 8 initial interactive games (`Shape Master`, `Word Connect`, `Visual Detective`, `Colour Quest`, `Font Personality`, `Design Doctor`, `Story Builder`, `Pattern Breaker`).
-- **AI Foundations (Phase 9):** Rate-limited AI Creative Buddy (`/api/ai/buddy`) and AI Challenge Generator with mandatory Admin approval (`/api/ai/generate-challenge`).
-- **QA & Documentation (Phase 10):** Vitest test suite (15 passing tests), TypeScript typecheck, production build verification, and complete repository documentation.
+- **Project Foundation, Schema, Auth, Missions, QR Check-In, Analytics, & AI Endpoints.**

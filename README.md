@@ -3,53 +3,51 @@
 **Tagline:** *Train Your Brain. Unlock Your Creativity.*  
 **Philosophy:** *Don't teach students to use creative tools before teaching them how to think creatively.*
 
-Creative Lab™ is a responsive, PWA-enabled gamified creative learning platform designed for Valavan Academy's offline classroom and online creative mastery students.
+Creative Lab™ is organized into **two standalone Next.js 15 websites** integrated seamlessly with **Zoho TrainerCentral LMS**:
+
+1. **Student Application Website (`student-application/`)** — [`http://localhost:3000`](http://localhost:3000)
+2. **Admin Website (`admin/`)** — [`http://localhost:3001`](http://localhost:3001)
 
 ---
 
-## Core Experiences
+## Core Websites & Zoho TrainerCentral LMS Integration
 
-1. **Student Application (`/student`)**
-   - Bento UI home dashboard (`#F5F5F5` canvas, sticky `#111113` floating pill navigation rail, `#E7FA8C` Lime / `#F3834E` Coral / `#FCE4D4` Peach accents, and dark/light theme support) with Levels 1–6, verified XP, streaks, daily mission, achievements, and weekly rank preview.
-   - **13 Interactive Creative & Designer-Craft Games**:
-     - *Core Thinking Games (8):* Shape Master, Word Connect, Visual Detective, Colour Quest, Font Personality, Design Doctor, Story Builder, and Pattern Breaker.
-     - *Designer-Craft Games (4):* Kern Master, Foney Font, Can't Unsee UI, and Optical Center & Hex Eye.
-     - *Vector & Masking Studio (`pen-master`):* **Pen Tool Master** — real-time Photoshop-style SVG Bézier & image cut-out trainer featuring **60 progressive stages** (20 Beginner fundamentals, 20 Intermediate object & portrait-bust cut-outs, 20 Advanced multi-curve & full-body person cut-outs), `Shift`/`Alt`/`Ctrl` interactive mechanics, 1.5x Auto-Guide Demo walkthroughs, circular telemetry gauges, and fullscreen mode.
-   - **Daily & Weekly Missions**: Real-world creative challenges with file/photo/video uploads and trainer feedback.
-   - **Classroom QR Integration (`/student/qr`)**: Camera QR scanning + manual session code check-in for offline classroom activities.
-   - **Verified Leaderboards (`/student/leaderboard`)**: Weekly, Monthly, All-Time, and Most Improved rankings computed from verified XP transactions.
-   - **Creativity Analytics & Portfolio (`/student/creativity`)**: 6-axis creativity skill breakdown and private-by-default *My Creative Universe* portfolio.
+### 1. Student Application Website (`student-application/` · `http://localhost:3000`)
+- **Zoho TrainerCentral LMS One-Click Launch (`/lms/launch`):** Students log in via Valavan Academy's **Zoho TrainerCentral LMS** where their profiles & batches reside. Clicking the **Launch Creative Labs** button inside Zoho TrainerCentral opens this Student Application directly (`http://localhost:3000/lms/launch?name=...&email=...&returnUrl=...`) with student profile context & one-click return back to Zoho TrainerCentral LMS.
+- **Bento UI Home Dashboard (`/student`):** `#F5F5F5` canvas, sticky `#111113` floating pill navigation rail, `#E7FA8C` Lime / `#F3834E` Coral / `#FCE4D4` Peach highlights, Levels 1–6 progression, verified XP, streaks, daily mission, achievements, and weekly rank preview.
+- **13 Interactive Creative & Designer-Craft Games (`/student/games`):**
+  - *Fanned Card Deck Showcase:* Scroll with mouse wheel to browse cards smoothly without vertical page scroll.
+  - *Core Thinking Games (8):* Shape Master, Word Connect, Visual Detective, Colour Quest, Font Personality, Design Doctor, Story Builder, and Pattern Breaker.
+  - *Designer-Craft Games (4):* Kern Master (30 multi-level wordmarks across Beginner / Intermediate / Advanced with drag-to-kern & `Done -> Score` reveal), Foney Font, Can't Unsee UI, and Optical Center & Hex Eye.
+  - *Vector Studio (`pen-master`):* **Pen Tool Master** — 60 progressive vector & portrait/object outline stages across Beginner, Intermediate, and Advanced with `Shift`/`Alt`/`Ctrl` Photoshop cursors and 1.5x Auto-Guide Demo walkthroughs.
+- **Daily & Weekly Missions (`/student/missions`), Classroom QR (`/student/qr`), Leaderboards (`/student/leaderboard`), Creativity Analytics & Portfolio (`/student/creativity`).**
 
-2. **Trainer Studio (`/trainer`)**
-   - Assigned batch & student progress views.
-   - **100-Mark Rubric Evaluator (`/trainer/submissions`)**: Approve + award XP, request resubmission, or reject.
-   - **Signed Classroom QR Generator (`/trainer/qr`)**: Time-limited, HMAC-signed classroom activity QR codes.
-   - Activity & challenge creation, Creative Battle Arena view, and batch reports.
-
-3. **Super Admin Dashboard (`/admin`)**
-   - Ecosystem metrics overview, academy-controlled student & trainer provisioning, batch management, game configuration, no-code Challenge Builder, append-only XP ledger management, AI Challenge Generator with approval queue, analytics, audit logs, and platform settings.
+### 2. Admin Website (`admin/` · `http://localhost:3001`)
+- **Ecosystem Control Console (`/admin`):** Manage student cohorts, batches, game catalog, no-code Challenge Builder, 100-mark rubric submission reviews (`/admin/reviews`), classroom QR session generator (`/admin/qr`), append-only XP ledger (`/admin/xp`), AI Challenge Generator approval queue (`/admin/ai-generator`), analytics (`/admin/analytics`), and Zoho TrainerCentral LMS launch link configuration (`/admin/settings`).
 
 ---
 
-## Quick Start
+## Quick Start (Both Localhost Websites)
 
-1. Install dependencies:
+1. Install dependencies from the workspace root:
    ```bash
    npm install
    ```
-2. Copy `.env.example` to `.env.local` and configure your Supabase and QR signing secrets:
+2. Start the **Student Application Website** (`http://localhost:3000`):
    ```bash
-   cp .env.example .env.local
+   npm run dev:student
+   # or: cd student-application && npm run dev
    ```
-3. Apply SQL migrations in `supabase/migrations/` (`0001_core_schema.sql` through `0004_seed_initial_data.sql`) to your Supabase PostgreSQL database.
-4. Run locally:
+3. Start the **Admin Website** (`http://localhost:3001`) in a second terminal:
    ```bash
-   npm run dev
+   npm run dev:admin
+   # or: cd admin && npm run dev
    ```
-5. Run automated tests and typechecks:
+4. Run typecheck, lint, and tests across both apps:
    ```bash
-   npm test
    npm run typecheck
+   npm run lint
+   npm test
    ```
 
 ---
