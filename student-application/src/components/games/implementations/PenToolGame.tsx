@@ -23,6 +23,12 @@ import {
   type Point2D,
 } from "@/lib/game-engine/bezier-levels";
 import { PenDemoOverlay } from "@/components/games/implementations/PenDemoOverlay";
+import {
+  PenPhotoCutout,
+  PHOTO_CUTOUT_PASS_MARKS,
+  type PhotoCutoutResult,
+} from "@/components/games/implementations/PenPhotoCutout";
+import { PHOTO_CUTOUT_SCENES } from "@/components/games/implementations/photo-cutout-scenes";
 import type { GameComponentProps } from "@/lib/game-engine/types";
 
 const VIEW_W = 640;
@@ -40,6 +46,15 @@ export function PenToolGame({
   submitting,
 }: GameComponentProps) {
   const stages = useMemo(() => BEZIER_LEVELS[difficulty], [difficulty]);
+  // Advanced level opens with the real-photo cut-out challenge; vector shapes stay one click away
+  const [mode, setMode] = useState<"photo" | "vector">(
+    difficulty === "advanced" ? "photo" : "vector",
+  );
+  // Best result per photo, keyed by scene slug
+  const [photoBest, setPhotoBest] = useState<Record<string, PhotoCutoutResult>>({});
+  const [photoIdx, setPhotoIdx] = useState(0);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const [stageIdx, setStageIdx] = useState(0);
   const [drawnNodes, setDrawnNodes] = useState<DrawnBezierNode[]>([]);
   const [closedByUser, setClosedByUser] = useState(false);
@@ -104,10 +119,15 @@ export function PenToolGame({
     setDragSession(null);
     setDemoPlaying(true);
     setDemoRunKey((k) => k + 1);
+    setMode(difficulty === "advanced" ? "photo" : "vector");
+    setPhotoBest({});
+    setPhotoIdx(0);
   }, [difficulty]);
 
-  const activeShift = keysPressed.shift || lockedModifiers.shift;
-  const activeAlt = keysPressed.alt || lockedModifiers.alt;
+  // Shift and Alt both break handles (Convert Point); there is no angle snap
+  const shiftHeld = keysPressed.shift || lockedModifiers.shift;
+  const activeShift = false;
+  const activeAlt = keysPressed.alt || lockedModifiers.alt || shiftHeld;
   const activeCtrl = keysPressed.ctrl || lockedModifiers.ctrl;
 
   const currentStage: BezierStageSpec = stages[stageIdx] ?? stages[0];
@@ -149,6 +169,8 @@ export function PenToolGame({
   // Global keyboard listeners for Shift / Alt / Ctrl + P (Pen), Enter/Esc (commit), Ctrl-Z undo
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // The photo cut-out handles its own Photoshop shortcuts
+      if (modeRef.current === "photo") return;
       if (e.key === "Shift") setKeysPressed((p) => (p.shift ? p : { ...p, shift: true }));
       if (e.key === "Alt") {
         e.preventDefault();
@@ -290,7 +312,6 @@ export function PenToolGame({
     setCursorPt(pt);
 
     const effectiveCtrl = e.ctrlKey || e.metaKey || activeCtrl;
-    const effectiveShift = e.shiftKey || activeShift;
 
     // 1. Ctrl Edit Mode: grab existing handles or anchor points
     if (effectiveCtrl) {
@@ -324,11 +345,8 @@ export function PenToolGame({
       }
     }
 
-    // 3. Snap placement to 45° with Shift + subtle magnetic snap near target anchor
-    let placedPt =
-      effectiveShift && drawnNodes.length > 0
-        ? snapAngle45(drawnNodes[drawnNodes.length - 1], pt)
-        : pt;
+    // 3. Subtle magnetic snap near target anchor
+    let placedPt = pt;
 
     for (const targetAnchor of currentStage.nodes) {
       if (Math.hypot(placedPt.x - targetAnchor.x, placedPt.y - targetAnchor.y) <= 8) {
@@ -355,17 +373,14 @@ export function PenToolGame({
     setCursorPt(pt);
     if (!dragSession) return;
 
-    const effectiveShift = e.shiftKey || activeShift;
-    const effectiveAlt = e.altKey || activeAlt;
+    const effectiveAlt = e.altKey || e.shiftKey || activeAlt;
 
     setDrawnNodes((prev) =>
       prev.map((node, idx) => {
         if (idx !== dragSession.nodeIndex) return node;
 
         if (dragSession.kind === "move-anchor") {
-          const snapped = effectiveShift
-            ? snapAngle45(node, pt)
-            : pt;
+          const snapped = pt;
           const dx = snapped.x - node.x;
           const dy = snapped.y - node.y;
           return {
@@ -382,7 +397,7 @@ export function PenToolGame({
         }
 
         if (dragSession.kind === "move-in") {
-          const handlePt = effectiveShift ? snapAngle45(node, pt) : pt;
+          const handlePt = pt;
           if (effectiveAlt || node.broken) {
             return { ...node, inHandle: handlePt, broken: true };
           }
@@ -398,7 +413,7 @@ export function PenToolGame({
         if (dragSession.kind === "new-handle" && dist < 6) {
           return node;
         }
-        const handlePt = effectiveShift ? snapAngle45(node, pt) : pt;
+        const handlePt = pt;
         if (effectiveAlt) {
           return {
             ...node,
@@ -462,6 +477,118 @@ export function PenToolGame({
   const nodesOffset = ringCircumference * (1 - nodesRatio);
   const clearedRatio = Math.min(1, completedCount / Math.max(1, stages.length));
   const clearedOffset = ringCircumference * (1 - clearedRatio);
+
+  const modeSwitch =
+    difficulty === "advanced" ? (
+      <div className="flex rounded-full bg-[#F5F5F5] p-0.5 text-[11px] font-bold dark:bg-zinc-900">
+        {(["photo", "vector"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => setMode(m)}
+            className={`rounded-full px-3 py-1 transition ${
+              mode === m
+                ? "bg-[#111113] text-[#E7FA8C] dark:bg-white dark:text-[#111113]"
+                : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300"
+            }`}
+          >
+            {m === "photo" ? "Photo Cut-Out" : "Vector Shapes"}
+          </button>
+        ))}
+      </div>
+    ) : null;
+
+  const activeScene = PHOTO_CUTOUT_SCENES[photoIdx] ?? PHOTO_CUTOUT_SCENES[0];
+  const photoResults = Object.values(photoBest);
+  const photoAvg =
+    photoResults.length > 0
+      ? Math.round(photoResults.reduce((sum, r) => sum + r.marks, 0) / photoResults.length)
+      : 0;
+
+  const handlePhotoResult = (r: PhotoCutoutResult) => {
+    const slug = activeScene.slug;
+    setPhotoBest((prev) => (prev[slug] && prev[slug].marks >= r.marks ? prev : { ...prev, [slug]: r }));
+  };
+
+  const handleSubmitPhoto = () => {
+    if (photoResults.length === 0) return;
+    void onSubmitAttempt({
+      difficulty,
+      mode: "photo-cutout",
+      photoMarks: photoAvg,
+      photosCut: photoResults.length,
+      photoBest: Object.fromEntries(Object.entries(photoBest).map(([k, v]) => [k, v.marks])),
+      nodesUsed: photoResults.reduce((sum, r) => sum + r.anchors, 0),
+    });
+  };
+
+  if (mode === "photo") {
+    return (
+      <div className="space-y-2">
+        <PenPhotoCutout key={activeScene.slug} scene={activeScene} onResult={handlePhotoResult} />
+        <div className="flex flex-wrap items-center gap-2 rounded-[18px] border border-zinc-200/80 bg-white px-3 py-2 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] dark:border-zinc-800 dark:bg-[#161618]">
+          {modeSwitch}
+          {/* Photo picker, ordered easy → hard */}
+          <div className="flex flex-1 flex-wrap items-center gap-1.5">
+            {PHOTO_CUTOUT_SCENES.map((sc, idx) => {
+              const best = photoBest[sc.slug];
+              const active = idx === photoIdx;
+              return (
+                <button
+                  key={sc.slug}
+                  type="button"
+                  onClick={() => setPhotoIdx(idx)}
+                  title={`${sc.title} · ${sc.level} — ${sc.tip}`}
+                  className={`flex items-center gap-1.5 rounded-xl border p-0.5 pr-2 text-left transition ${
+                    active
+                      ? "border-[#F3834E] bg-[#111113] text-white dark:bg-white dark:text-[#111113]"
+                      : "border-zinc-200 bg-[#F5F5F5] text-zinc-700 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={sc.image.src} alt="" className="h-8 w-8 rounded-lg bg-white object-cover" />
+                  <span className="leading-tight">
+                    <span className="block text-[10px] font-bold">
+                      {idx + 1}. {sc.title}
+                    </span>
+                    <span
+                      className={`block text-[9px] font-semibold ${
+                        sc.level === "Easy"
+                          ? "text-lime-600"
+                          : sc.level === "Medium"
+                            ? "text-amber-500"
+                            : "text-[#F3834E]"
+                      }`}
+                    >
+                      {sc.level}
+                      {best ? ` · ${best.marks}/100` : ""}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {photoResults.length > 0 && (
+            <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+              Avg{" "}
+              <span className={photoAvg >= PHOTO_CUTOUT_PASS_MARKS ? "text-lime-700 dark:text-[#E7FA8C]" : "text-[#F3834E]"}>
+                {photoAvg}/100
+              </span>{" "}
+              · {photoResults.length}/{PHOTO_CUTOUT_SCENES.length} cut
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleSubmitPhoto}
+            disabled={submitting || photoResults.length === 0}
+            className="inline-flex items-center gap-1 rounded-full bg-[#111113] px-3 py-1 text-[11px] font-bold text-[#E7FA8C] transition hover:bg-black disabled:opacity-40 dark:bg-[#E7FA8C] dark:text-[#111113]"
+          >
+            {submitting ? "Grading..." : "Submit Score & Earn XP"}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">
@@ -632,7 +759,7 @@ export function PenToolGame({
           ) : activeAlt ? (
             <>
               <PenTool className="h-3.5 w-3.5 text-[#F3834E]" />
-              <span>Convert Point (Alt) · Drag to split symmetric cusp handles</span>
+              <span>Break Handle (Shift / Alt) · Drag to split symmetric cusp handles</span>
             </>
           ) : (
             <>
@@ -684,29 +811,31 @@ export function PenToolGame({
           </button>
           <button
             type="button"
-            title="Convert Point Tool (Alt) — Break handle symmetry"
+            title="Break handle (Alt)"
             onClick={() =>
-              setLockedModifiers((p) => ({ shift: p.shift, ctrl: false, alt: !p.alt }))
+              setLockedModifiers((p) => ({ shift: false, ctrl: false, alt: !p.alt }))
             }
-            className={`flex h-8 w-8 items-center justify-center rounded-xl font-mono text-sm font-black transition ${
-              activeAlt || demoModifierHint === "alt"
+            className={`flex h-8 w-8 items-center justify-center rounded-xl font-mono text-[10px] font-bold transition ${
+              lockedModifiers.alt || keysPressed.alt || demoModifierHint === "alt"
                 ? "bg-[#F3834E] text-white shadow-sm"
                 : "text-zinc-300 hover:bg-white/10"
             }`}
           >
-            ^
+            Alt
           </button>
           <button
             type="button"
-            title="45° / 90° Angle Snap (Shift)"
-            onClick={() => setLockedModifiers((p) => ({ ...p, shift: !p.shift }))}
+            title="Break handle (Shift)"
+            onClick={() =>
+              setLockedModifiers((p) => ({ alt: false, ctrl: false, shift: !p.shift }))
+            }
             className={`flex h-8 w-8 items-center justify-center rounded-xl font-mono text-[10px] font-bold transition ${
-              activeShift || demoModifierHint === "shift"
-                ? "bg-[#E7FA8C] text-[#111113] shadow-sm"
+              shiftHeld || demoModifierHint === "shift"
+                ? "bg-[#F3834E] text-white shadow-sm"
                 : "text-zinc-300 hover:bg-white/10"
             }`}
           >
-            45°
+            Shift
           </button>
         </div>
 
@@ -1130,6 +1259,7 @@ export function PenToolGame({
 
       {/* Compact Single-Row Stage Navigator & Submit Bar */}
       <div className="flex flex-wrap items-center gap-2 rounded-[18px] border border-zinc-200/80 bg-white px-3 py-2 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.04)] dark:border-zinc-800 dark:bg-[#161618]">
+        {modeSwitch}
         <button
           type="button"
           onClick={() => goToStage(stageIdx - 1)}

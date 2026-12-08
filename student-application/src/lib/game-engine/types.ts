@@ -6,6 +6,8 @@ export interface GameComponentProps {
   timeRemainingSeconds: number | null;
   onSubmitAttempt: (payload: Record<string, unknown>) => Promise<void>;
   submitting: boolean;
+  /** Optional sub-level picked before the session starts (e.g. one Layout Fixer poster). */
+  variant?: string;
 }
 
 export interface GameRegistryItem {

@@ -75,8 +75,8 @@ export default async function HomePage() {
               </h1>
               <p className="max-w-2xl text-base text-zinc-600 dark:text-zinc-300 sm:text-lg">
                 Don&apos;t teach creatives to use tools before teaching them how to observe, kern,
-                contrast, critique, and imagine. Play 12 precision design &amp; creativity games
-                inspired by Method of Action, Foney Fonts, and Can&apos;t Unsee.
+                contrast, critique, and imagine. Play {GAME_REGISTRY.length} precision design &amp; creativity
+                games, with more on the way.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -125,14 +125,14 @@ export default async function HomePage() {
                     >
                       Play Kern Master <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
-                    <span className="text-[11px] font-mono text-zinc-400">12 Games Live</span>
+                    <span className="text-[11px] font-mono text-zinc-400">{GAME_REGISTRY.length} Games Live</span>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 12 Designer Games Bento Grid */}
+          {/* Designer Games Bento Grid */}
           <div className="rounded-[28px] bg-[#E4FC82] p-6 sm:p-8 text-[#111113]">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -140,14 +140,14 @@ export default async function HomePage() {
                   CREATIVE GAME LIBRARY
                 </div>
                 <h2 className="mt-1 font-display text-2xl font-extrabold sm:text-3xl">
-                  12 Interactive Games for Designers &amp; Thinkers
+                  {GAME_REGISTRY.length} Interactive Games for Designers &amp; Thinkers
                 </h2>
               </div>
               <Link
                 href="/student/games"
                 className="inline-flex items-center gap-2 rounded-full bg-[#111113] px-4 py-2 text-xs font-bold text-white hover:opacity-90"
               >
-                Explore All 12 Games <ArrowRight className="h-3.5 w-3.5" />
+                Explore All {GAME_REGISTRY.length} Games <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
@@ -195,7 +195,7 @@ export default async function HomePage() {
                 </div>
                 <h3 className="mt-4 font-display text-xl font-bold">Student Dashboard</h3>
                 <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">
-                  Daily missions, 12 designer craft &amp; creativity games, streaks, leaderboards,
+                  Daily missions, {GAME_REGISTRY.length} designer craft &amp; creativity games, streaks, leaderboards,
                   classroom QR check-ins, personal portfolio, and 6-axis creativity analytics.
                 </p>
               </div>

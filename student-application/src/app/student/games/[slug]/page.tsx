@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
-import { GAME_REGISTRY, getRegisteredGameBySlug } from "@/lib/game-engine/registry";
+import { GAME_REGISTRY, getRegisteredGameBySlug, isParkedGameSlug } from "@/lib/game-engine/registry";
 import { GameEngineShell } from "@/components/games/GameEngineShell";
 import type { GameRegistryItem } from "@/lib/game-engine/types";
 
@@ -17,6 +17,9 @@ export default async function PlayGamePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  if (isParkedGameSlug(slug)) {
+    notFound();
+  }
   const configured = isSupabaseConfigured();
   const supabase = configured ? await createServerSupabaseClient() : null;
 

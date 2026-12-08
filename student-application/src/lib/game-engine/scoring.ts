@@ -557,7 +557,43 @@ export function scoreGameAttemptServerSide(
       };
     }
 
+    case "layout-fixer": {
+      const score = Math.round(Math.max(0, Math.min(100, Number(payload.averageScore ?? 0))));
+      const done = Math.max(0, Number(payload.postersDone ?? 0));
+      const total = Math.max(1, Number(payload.totalPosters ?? 4));
+      return {
+        score,
+        maxScore: 100,
+        xpAwarded: computeVerifiedGameXp(baseXp, difficulty, score),
+        evaluationStatus: "auto_scored",
+        feedback:
+          typeof payload.posterTitle === "string"
+            ? `Layout Fixer · ${payload.posterTitle.slice(0, 40)}: ${score}/100 layout marks.`
+            : `Layout Fixer (${difficulty}): ${done}/${total} posters fixed at ${score}/100 average layout marks.`,
+        skillDeltas: [
+          { skill: "visual_thinking", score },
+          { skill: "observation", score },
+          { skill: "creative_confidence", score },
+        ],
+      };
+    }
+
     case "pen-master": {
+      if (payload.mode === "photo-cutout") {
+        const score = Math.round(Math.max(0, Math.min(100, Number(payload.photoMarks ?? 0))));
+        return {
+          score,
+          maxScore: 100,
+          xpAwarded: computeVerifiedGameXp(baseXp, difficulty, score),
+          evaluationStatus: "auto_scored",
+          feedback: `Pen Tool Master photo cut-out (${difficulty}): ${score}/100 marks for edge precision.`,
+          skillDeltas: [
+            { skill: "visual_thinking", score },
+            { skill: "observation", score },
+            { skill: "creative_confidence", score },
+          ],
+        };
+      }
       const completedCount = Math.max(0, Math.min(20, Number(payload.completedCount ?? 0)));
       const totalObjects = Math.max(1, Math.min(20, Number(payload.totalObjects ?? 20)));
       const averageAccuracy = Math.max(0, Math.min(100, Number(payload.averageAccuracy ?? 0)));

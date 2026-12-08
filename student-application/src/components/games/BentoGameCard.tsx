@@ -14,6 +14,7 @@ import {
   Stethoscope,
   Type,
   Zap,
+  LayoutTemplate,
 } from "lucide-react";
 
 interface BentoGameCardProps {
@@ -46,6 +47,7 @@ const CARD_THEMES: Record<string, CardThemeSpec> = {
   "cant-unsee-ui": { tone: "white-lime", icon: Layers },
   "optical-hex-eye": { tone: "white-peach", icon: Crosshair },
   "pen-master": { tone: "lime", icon: PenTool },
+  "layout-fixer": { tone: "peach", icon: LayoutTemplate },
 };
 
 const TONE_STYLES: Record<

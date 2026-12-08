@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { GAME_REGISTRY, getRegisteredGameBySlug } from "@/lib/game-engine/registry";
+import {
+  ALL_GAME_DEFINITIONS,
+  GAME_REGISTRY,
+  getRegisteredGameBySlug,
+  isParkedGameSlug,
+} from "@/lib/game-engine/registry";
 import {
   BEZIER_LEVELS,
   computeBezierDemoFrame,
@@ -9,16 +14,41 @@ import { KERN_LEVELS, evaluateKernStage } from "@/lib/game-engine/kern-levels";
 import { scoreGameAttemptServerSide } from "@/lib/game-engine/scoring";
 
 describe("Creative Game Engine registry & server scoring", () => {
-  it("registers all 13 creative & designer-craft games with unique slugs", () => {
-    expect(GAME_REGISTRY).toHaveLength(13);
-    const slugs = new Set(GAME_REGISTRY.map((g) => g.slug));
-    expect(slugs.size).toBe(13);
-    expect(getRegisteredGameBySlug("shape-master")?.title).toBe("Shape Master");
-    expect(getRegisteredGameBySlug("kern-master")?.title).toBe("Kern Master");
-    expect(getRegisteredGameBySlug("foney-font")?.title).toBe("Foney Font");
-    expect(getRegisteredGameBySlug("cant-unsee-ui")?.title).toBe("Can't Unsee UI");
-    expect(getRegisteredGameBySlug("optical-hex-eye")?.title).toBe("Optical Center & Hex Eye");
+  it("scores Layout Fixer from the average poster marks", () => {
+    const res = scoreGameAttemptServerSide("layout-fixer", "beginner", 30, {
+      averageScore: 82,
+      postersDone: 2,
+      totalPosters: 4,
+    });
+    expect(res.score).toBe(82);
+  });
+
+  it("scores the Pen Tool photo cut-out directly from its marks", () => {
+    const res = scoreGameAttemptServerSide("pen-master", "advanced", 30, {
+      mode: "photo-cutout",
+      photoMarks: 87,
+    });
+    expect(res.score).toBe(87);
+    const clamped = scoreGameAttemptServerSide("pen-master", "advanced", 30, {
+      mode: "photo-cutout",
+      photoMarks: 250,
+    });
+    expect(clamped.score).toBe(100);
+  });
+
+  it("shows only the active games, Pen Tool first, and keeps the rest parked", () => {
+    expect(GAME_REGISTRY.map((g) => g.slug)).toEqual(["pen-master", "kern-master", "layout-fixer"]);
     expect(getRegisteredGameBySlug("pen-master")?.title).toBe("Pen Tool Master");
+    expect(getRegisteredGameBySlug("kern-master")?.title).toBe("Kern Master");
+    // Parked games are hidden from students but their definitions are kept
+    expect(getRegisteredGameBySlug("shape-master")).toBeUndefined();
+    expect(isParkedGameSlug("shape-master")).toBe(true);
+    expect(isParkedGameSlug("kern-master")).toBe(false);
+  });
+
+  it("keeps all 14 game definitions with unique slugs", () => {
+    expect(ALL_GAME_DEFINITIONS).toHaveLength(14);
+    expect(new Set(ALL_GAME_DEFINITIONS.map((g) => g.slug)).size).toBe(14);
   });
 
   it("scores Visual Detective answers deterministically server-side", () => {

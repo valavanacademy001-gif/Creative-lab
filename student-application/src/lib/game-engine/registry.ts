@@ -1,6 +1,10 @@
 import type { GameRegistryItem } from "./types";
 
-export const GAME_REGISTRY: GameRegistryItem[] = [
+/**
+ * Every game definition, including games that are parked while they are rebuilt.
+ * Parked games keep their code and scoring but are hidden from the app.
+ */
+export const ALL_GAME_DEFINITIONS: GameRegistryItem[] = [
   {
     slug: "shape-master",
     title: "Shape Master",
@@ -170,6 +174,20 @@ export const GAME_REGISTRY: GameRegistryItem[] = [
     timeLimitsSeconds: { beginner: 120, intermediate: 90, advanced: 60 },
   },
   {
+    slug: "layout-fixer",
+    title: "Layout Fixer",
+    description:
+      "Rebuild scrambled social posts: drag every text and element back onto clean left, centre or right alignment with smart guides.",
+    category: "visual_thinking",
+    templateType: "layout_fixer",
+    skillMapping: ["visual_thinking", "observation", "creative_confidence"],
+    instructions:
+      "Every element of the poster is scattered. Drag them into a neat layout: snap to the margins or centre, keep one alignment, follow reading order, avoid overlaps. Red numbers show the gaps in pixels.",
+    baseXp: 30,
+    evaluationMode: "auto",
+    timeLimitsSeconds: { beginner: 900, intermediate: 720, advanced: 600 },
+  },
+  {
     slug: "pen-master",
     title: "Pen Tool Master",
     description:
@@ -184,6 +202,27 @@ export const GAME_REGISTRY: GameRegistryItem[] = [
     timeLimitsSeconds: { beginner: 900, intermediate: 1200, advanced: 1500 },
   },
 ];
+
+/**
+ * Games live in the app, in display order (first = shown first).
+ * To bring a parked game back, add its slug here.
+ */
+export const ACTIVE_GAME_SLUGS = ["pen-master", "kern-master", "layout-fixer"] as const;
+
+/** Games shown to students. */
+export const GAME_REGISTRY: GameRegistryItem[] = ACTIVE_GAME_SLUGS.map((slug) => {
+  const game = ALL_GAME_DEFINITIONS.find((g) => g.slug === slug);
+  if (!game) throw new Error(`ACTIVE_GAME_SLUGS lists unknown game "${slug}"`);
+  return game;
+});
+
+/** True for a built-in game that is currently parked (hidden while being rebuilt). */
+export function isParkedGameSlug(slug: string): boolean {
+  return (
+    ALL_GAME_DEFINITIONS.some((g) => g.slug === slug) &&
+    !(ACTIVE_GAME_SLUGS as readonly string[]).includes(slug)
+  );
+}
 
 export function getRegisteredGameBySlug(slug: string): GameRegistryItem | undefined {
   return GAME_REGISTRY.find((g) => g.slug === slug);

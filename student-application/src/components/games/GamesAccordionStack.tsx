@@ -21,6 +21,7 @@ import {
   Stethoscope,
   Type,
   Zap,
+  LayoutTemplate,
 } from "lucide-react";
 
 export interface GameShowcaseItem {
@@ -57,6 +58,7 @@ const GAME_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
   "cant-unsee-ui": Layers,
   "optical-hex-eye": Crosshair,
   "pen-master": PenTool,
+  "layout-fixer": LayoutTemplate,
 };
 
 const DECK_STYLES: Record<
@@ -167,12 +169,12 @@ export function GamesAccordionStack({ games }: { games: GameShowcaseItem[] }) {
   const [isDragging, setIsDragging] = useState(false);
   const [stageWidth, setStageWidth] = useState(1060);
   const [activeIdx, setActiveIdx] = useState(() =>
-    games.length >= 5 ? 2 : Math.floor(games.length / 2)
+    games.length >= 5 ? 2 : 0
   );
 
   // Reset centered card when category filter changes
   useEffect(() => {
-    setActiveIdx(games.length >= 5 ? 2 : Math.floor(games.length / 2));
+    setActiveIdx(games.length >= 5 ? 2 : 0);
   }, [games.length]);
 
   // Responsive deck spread across mobile / tablet / desktop

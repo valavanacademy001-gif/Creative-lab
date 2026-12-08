@@ -32,6 +32,8 @@ import { FoneyFontGame } from "./implementations/FoneyFontGame";
 import { CantUnseeUiGame } from "./implementations/CantUnseeUiGame";
 import { OpticalHexGame } from "./implementations/OpticalHexGame";
 import { PenToolGame } from "./implementations/PenToolGame";
+import { LayoutFixerGame, LayoutPosterPicker } from "./implementations/LayoutFixerGame";
+import { LAYOUT_POSTERS } from "./implementations/layout-posters";
 import { DynamicActivityRenderer } from "./implementations/DynamicActivityRenderer";
 
 interface SubmissionOutcome {
@@ -62,6 +64,10 @@ export function GameEngineShell({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<SubmissionOutcome | null>(null);
+  // Games with sub-levels (Layout Fixer posters) pick one on the start screen instead of a difficulty
+  const usesVariants = game.templateType === "layout_fixer";
+  const [variant, setVariant] = useState<string | undefined>(undefined);
+  const [variantScores, setVariantScores] = useState<Record<string, number>>({});
   const [completedDifficulties, setCompletedDifficulties] = useState<
     Partial<Record<DifficultyLevel, boolean>>
   >({});
@@ -126,8 +132,9 @@ export function GameEngineShell({
     }
   }
 
-  async function startSession(overrideDifficulty?: DifficultyLevel) {
+  async function startSession(overrideDifficulty?: DifficultyLevel, nextVariant?: string) {
     const activeDifficulty = overrideDifficulty ?? difficulty;
+    if (nextVariant !== undefined) setVariant(nextVariant);
     if (overrideDifficulty) {
       setDifficulty(overrideDifficulty);
     }
@@ -189,6 +196,7 @@ export function GameEngineShell({
           newLevelName: level.name,
         });
         setCompletedDifficulties((prev) => ({ ...prev, [difficulty]: true }));
+        if (variant) setVariantScores((prev) => ({ ...prev, [variant]: Math.max(prev[variant] ?? 0, verified.score) }));
         setLifecycle("completed");
         return;
       }
@@ -215,6 +223,10 @@ export function GameEngineShell({
       }
       setOutcome(data);
       setCompletedDifficulties((prev) => ({ ...prev, [difficulty]: true }));
+      if (variant) {
+        const won = Number(data.score ?? 0);
+        setVariantScores((prev) => ({ ...prev, [variant]: Math.max(prev[variant] ?? 0, won) }));
+      }
       setLifecycle("completed");
     } catch {
       setLifecycle("in_progress");
@@ -259,6 +271,7 @@ export function GameEngineShell({
       timeRemainingSeconds: timeRemaining,
       onSubmitAttempt: handleSubmitAttempt,
       submitting,
+      variant,
     };
 
     switch (game.templateType) {
@@ -288,6 +301,8 @@ export function GameEngineShell({
         return <OpticalHexGame {...commonProps} />;
       case "pen_master":
         return <PenToolGame {...commonProps} />;
+      case "layout_fixer":
+        return <LayoutFixerGame {...commonProps} />;
       default:
         return <DynamicActivityRenderer {...commonProps} instructions={game.instructions} />;
     }
@@ -296,7 +311,10 @@ export function GameEngineShell({
   const mins = Math.floor(timeRemaining / 60);
   const secs = String(timeRemaining % 60).padStart(2, "0");
 
-  const isStudioGame = game.templateType === "pen_master" || game.templateType === "kern_master";
+  const isStudioGame =
+    game.templateType === "pen_master" ||
+    game.templateType === "kern_master" ||
+    game.templateType === "layout_fixer";
   const compactPenPlay = isStudioGame && lifecycle === "in_progress";
   const containerWidthClass = compactPenPlay
     ? "w-full"
@@ -304,8 +322,11 @@ export function GameEngineShell({
       ? "max-w-6xl"
       : "max-w-4xl";
 
-  const nextDifficulty: DifficultyLevel | null =
-    difficulty === "beginner"
+  const variantIdx = LAYOUT_POSTERS.findIndex((p) => p.slug === variant);
+  const nextPoster = usesVariants && variantIdx >= 0 ? LAYOUT_POSTERS[variantIdx + 1] ?? null : null;
+  const nextDifficulty: DifficultyLevel | null = usesVariants
+    ? null
+    : difficulty === "beginner"
       ? "intermediate"
       : difficulty === "intermediate"
         ? "advanced"
@@ -321,7 +342,7 @@ export function GameEngineShell({
             className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
-            {lifecycle === "not_started" ? "Back" : "Back to Difficulty"}
+            {lifecycle === "not_started" ? "Back" : usesVariants ? "Back to Posters" : "Back to Difficulty"}
           </button>
 
           <div className="flex items-center gap-2">
@@ -435,6 +456,16 @@ export function GameEngineShell({
               </div>
             </div>
 
+            {usesVariants ? (
+              <div>
+                <div className="mb-2 text-xs font-semibold uppercase text-zinc-500">Pick a poster to fix</div>
+                <LayoutPosterPicker
+                  scores={variantScores}
+                  onPick={(slug, lvl) => void startSession(lvl, slug)}
+                />
+              </div>
+            ) : (
+            <>
             <div>
               <div className="mb-2 text-xs font-semibold uppercase text-zinc-500">
                 Choose Difficulty
@@ -472,6 +503,8 @@ export function GameEngineShell({
             <Button type="button" size="lg" onClick={() => startSession()} className="w-full sm:w-auto">
               <Play className="h-4 w-4" /> Start Game Session
             </Button>
+            </>
+            )}
           </div>
         )}
 
@@ -518,6 +551,20 @@ export function GameEngineShell({
             )}
 
             <div className="flex flex-wrap justify-center gap-3 pt-2">
+              {nextPoster && (
+                <Button
+                  type="button"
+                  onClick={() =>
+                    void startSession(
+                      nextPoster.level === "Easy" ? "beginner" : nextPoster.level === "Medium" ? "intermediate" : "advanced",
+                      nextPoster.slug,
+                    )
+                  }
+                  className="bg-[#E7FA8C] font-bold text-[#111113] hover:brightness-95"
+                >
+                  <Play className="h-4 w-4" /> Next poster: {nextPoster.title} →
+                </Button>
+              )}
               {nextDifficulty && (
                 <Button
                   type="button"
@@ -532,7 +579,7 @@ export function GameEngineShell({
                 variant="outline"
                 onClick={handleBackClick}
               >
-                <RotateCcw className="h-4 w-4" /> Replay Game
+                <RotateCcw className="h-4 w-4" /> {usesVariants ? "All Posters" : "Replay Game"}
               </Button>
               <Link
                 href="/student"

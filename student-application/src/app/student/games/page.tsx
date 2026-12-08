@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
-import { GAME_REGISTRY } from "@/lib/game-engine/registry";
+import { GAME_REGISTRY, isParkedGameSlug } from "@/lib/game-engine/registry";
 import { GamesExplorer } from "@/components/games/GamesExplorer";
 
 export default async function ExploreGamesPage() {
@@ -12,9 +12,12 @@ export default async function ExploreGamesPage() {
     ? await supabase.from("games").select("*").eq("is_enabled", true).order("sort_order")
     : { data: [] };
 
+  // Parked games stay hidden even if they are still enabled in the database
+  const liveDbGames = (dbGames ?? []).filter((g) => !isParkedGameSlug(g.slug));
+
   const allGames =
-    dbGames && dbGames.length > 0
-      ? dbGames
+    liveDbGames.length > 0
+      ? liveDbGames
       : GAME_REGISTRY.map((g) => ({
           id: g.slug,
           slug: g.slug,

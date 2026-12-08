@@ -92,7 +92,7 @@ export default async function StudentDashboardPage() {
     { day: "Sun", value: 20, pillLabel: "20xp", blocks: 1 },
   ];
 
-  const featuredGames = GAME_REGISTRY.slice(8, 12);
+  const featuredGames = GAME_REGISTRY.slice(0, 4);
 
   return (
     <div className="space-y-6">
@@ -147,7 +147,7 @@ export default async function StudentDashboardPage() {
                 href="/student/games"
                 className="text-xs font-bold text-[#111113] dark:text-[#DCF966] hover:underline"
               >
-                All 12 Games →
+                All {GAME_REGISTRY.length} Games →
               </Link>
             </div>
 
