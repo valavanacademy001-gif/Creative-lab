@@ -38,7 +38,9 @@ type DragSession =
   | { kind: "new-handle"; nodeIndex: number }
   | { kind: "move-anchor"; nodeIndex: number }
   | { kind: "move-in"; nodeIndex: number }
-  | { kind: "move-out"; nodeIndex: number };
+  | { kind: "move-out"; nodeIndex: number }
+  /** Click-drag on the first anchor to close: shapes only the closing curve */
+  | { kind: "close"; nodeIndex: 0 };
 
 export function PenToolGame({
   difficulty,
@@ -340,7 +342,7 @@ export function PenToolGame({
       const origin = drawnNodes[0];
       if (Math.hypot(pt.x - origin.x, pt.y - origin.y) <= 15) {
         setClosedByUser(true);
-        setDragSession({ kind: "move-in", nodeIndex: 0 });
+        setDragSession({ kind: "close", nodeIndex: 0 });
         return;
       }
     }
@@ -396,6 +398,15 @@ export function PenToolGame({
           };
         }
 
+        if (dragSession.kind === "close") {
+          // Only the closing curve changes: the first anchor and its out-handle stay put
+          if (Math.hypot(pt.x - node.x, pt.y - node.y) < 3) return node;
+          return {
+            ...node,
+            inHandle: { x: 2 * node.x - pt.x, y: 2 * node.y - pt.y },
+            broken: node.outHandle ? true : node.broken,
+          };
+        }
         if (dragSession.kind === "move-in") {
           const handlePt = pt;
           if (effectiveAlt || node.broken) {

@@ -22,6 +22,7 @@ import {
   Type,
   Zap,
   LayoutTemplate,
+  ALargeSmall,
 } from "lucide-react";
 
 export interface GameShowcaseItem {
@@ -59,6 +60,8 @@ const GAME_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
   "optical-hex-eye": Crosshair,
   "pen-master": PenTool,
   "layout-fixer": LayoutTemplate,
+  "font-pairing": ALargeSmall,
+  "color-combo": Palette,
 };
 
 const DECK_STYLES: Record<

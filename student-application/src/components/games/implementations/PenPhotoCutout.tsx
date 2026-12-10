@@ -592,12 +592,11 @@ export function PenPhotoCutout({ scene, onResult }: PenPhotoCutoutProps) {
       prev.map((n, i) => {
         if (drag.kind === "close-handle") {
           if (i !== 0) return n;
-          // Dragging while closing shapes the incoming curve of the first anchor
+          // Dragging while closing shapes ONLY the closing curve (the first anchor's in-handle).
+          // The first anchor and its out-handle stay put, so the first segment never moves.
           if (Math.hypot(pt.x - n.x, pt.y - n.y) < 3 * u) return n;
-          const h = pt;
-          const mirrored = { x: 2 * n.x - h.x, y: 2 * n.y - h.y };
-          if (alt || n.broken) return { ...n, inHandle: mirrored, broken: true };
-          return { ...n, inHandle: mirrored, outHandle: h };
+          const mirrored = { x: 2 * n.x - pt.x, y: 2 * n.y - pt.y };
+          return { ...n, inHandle: mirrored, broken: n.outHandle ? true : n.broken };
         }
         if (i !== drag.idx) return n;
         if (drag.kind === "move-anchor") {
@@ -791,7 +790,7 @@ export function PenPhotoCutout({ scene, onResult }: PenPhotoCutoutProps) {
 
           {/* Path / marching ants */}
           {pathD && phase === "draw" && (
-            <path d={pathD} fill="none" stroke="#1473E6" strokeWidth={1.25 * u} strokeLinejoin="round" />
+            <path d={pathD} fill="none" stroke="#1473E6" strokeWidth={2 * u} strokeLinejoin="round" />
           )}
           {pathD && phase !== "draw" && (
             <g fill="none" strokeWidth={1 * u} pointerEvents="none">
@@ -805,7 +804,7 @@ export function PenPhotoCutout({ scene, onResult }: PenPhotoCutoutProps) {
             </g>
           )}
 
-          {rubberD && <path d={rubberD} fill="none" stroke="#1473E6" strokeOpacity={0.75} strokeWidth={1 * u} pointerEvents="none" />}
+          {rubberD && <path d={rubberD} fill="none" stroke="#1473E6" strokeOpacity={0.75} strokeWidth={1.5 * u} pointerEvents="none" />}
 
           {/* Handles */}
           {anchorsVisible &&

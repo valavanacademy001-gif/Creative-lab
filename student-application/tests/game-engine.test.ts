@@ -37,7 +37,7 @@ describe("Creative Game Engine registry & server scoring", () => {
   });
 
   it("shows only the active games, Pen Tool first, and keeps the rest parked", () => {
-    expect(GAME_REGISTRY.map((g) => g.slug)).toEqual(["pen-master", "kern-master", "layout-fixer"]);
+    expect(GAME_REGISTRY.map((g) => g.slug)).toEqual(["pen-master", "kern-master", "font-pairing", "color-combo", "layout-fixer"]);
     expect(getRegisteredGameBySlug("pen-master")?.title).toBe("Pen Tool Master");
     expect(getRegisteredGameBySlug("kern-master")?.title).toBe("Kern Master");
     // Parked games are hidden from students but their definitions are kept
@@ -46,9 +46,9 @@ describe("Creative Game Engine registry & server scoring", () => {
     expect(isParkedGameSlug("kern-master")).toBe(false);
   });
 
-  it("keeps all 14 game definitions with unique slugs", () => {
-    expect(ALL_GAME_DEFINITIONS).toHaveLength(14);
-    expect(new Set(ALL_GAME_DEFINITIONS.map((g) => g.slug)).size).toBe(14);
+  it("keeps all 16 game definitions with unique slugs", () => {
+    expect(ALL_GAME_DEFINITIONS).toHaveLength(16);
+    expect(new Set(ALL_GAME_DEFINITIONS.map((g) => g.slug)).size).toBe(16);
   });
 
   it("scores Visual Detective answers deterministically server-side", () => {

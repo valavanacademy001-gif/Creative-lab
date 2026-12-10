@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BoxSelect, CheckCircle2, Eye, EyeOff, Grid3x3, PenLine, Play, Redo2, Send, Shuffle, Undo2 } from "lucide-react";
+import { BoxSelect, Eye, EyeOff, Grid3x3, PenLine, Play, Redo2, Send, Shuffle, Undo2 } from "lucide-react";
 import type { GameComponentProps } from "@/lib/game-engine/types";
 import type { DifficultyLevel } from "@/types/database";
 import {
@@ -70,29 +70,41 @@ function unionRect(rects: Rect[]): Rect {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-/** Scatter elements off their alignment lines, and swap two of them out of reading order. */
+/** Fisher-Yates shuffle (returns a new array). */
+function shuffled<T>(arr: T[]): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Throw every element somewhere random: any x that is NOT on an alignment line,
+ * and the rows shuffled so the reading order is broken too.
+ */
 function scramble(poster: LayoutPoster, sizes: Record<string, Size>): PosMap {
+  const els = poster.elements;
+  const targetYs = els.map((e) => e.y);
+  // Pick the row shuffle that moves the most elements away from their own row
+  let ys = shuffled(targetYs);
+  for (let tries = 0; tries < 12; tries++) {
+    const cand = shuffled(targetYs);
+    const moved = (arr: number[]) => arr.filter((y, i) => Math.abs(y - targetYs[i]) > 60).length;
+    if (moved(cand) > moved(ys)) ys = cand;
+  }
   const out: PosMap = {};
-  for (const el of poster.elements) {
+  els.forEach((el, i) => {
     const s = sizes[el.id];
-    const sign = () => (Math.random() < 0.5 ? -1 : 1);
-    let x = targetLeft(el, s) + sign() * (50 + Math.random() * 130);
-    let y = el.y + sign() * (15 + Math.random() * 55);
-    x = clamp(x, 24, W - s.w - 24);
-    y = clamp(y, 24, H - s.h - 24);
-    if (alignmentOf({ x, w: s.w }, 8)) x = clamp(x + 47, 24, W - s.w - 24);
-    if (alignmentOf({ x, w: s.w }, 8)) x = clamp(x - 94, 24, W - s.w - 24);
+    const minX = 24;
+    const maxX = Math.max(minX, W - s.w - 24);
+    const randX = () => minX + Math.random() * (maxX - minX);
+    let x = randX();
+    for (let k = 0; k < 10 && alignmentOf({ x, w: s.w }, 12); k++) x = randX();
+    const y = clamp(ys[i] + (Math.random() * 2 - 1) * 70, 24, H - s.h - 24);
     out[el.id] = { x: Math.round(x), y: Math.round(y) };
-  }
-  const column = poster.elements.filter((e) => !e.corner);
-  if (column.length >= 4) {
-    const i = 1 + Math.floor(Math.random() * (column.length - 2));
-    const a = column[i].id;
-    const b = column[i + 1].id;
-    const ya = out[a].y;
-    out[a] = { ...out[a], y: clamp(out[b].y, 24, H - sizes[a].h - 24) };
-    out[b] = { ...out[b], y: clamp(ya, 24, H - sizes[b].h - 24) };
-  }
+  });
   return out;
 }
 
@@ -106,17 +118,22 @@ function PosterPreview({
   scale,
   title,
   verdicts,
+  ghosts,
+  accent = "#FFFFFF",
 }: {
   poster: LayoutPoster;
   positions: PosMap;
   scale: number;
   title: string;
   verdicts?: LayoutScore["alignment"];
+  /** Dashed boxes showing where each element sits in the original design. */
+  ghosts?: Rect[];
+  accent?: string;
 }) {
   const u = 1 / scale;
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">{title}</div>
+      <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: accent }}>{title}</div>
       <div style={{ width: W * scale, height: H * scale }} className="relative shadow-2xl">
         <div
           className="pointer-events-none absolute left-0 top-0 origin-top-left overflow-hidden"
@@ -141,6 +158,20 @@ function PosterPreview({
               </div>
             );
           })}
+          {ghosts?.map((g, i) => (
+            <div
+              key={`ghost-${i}`}
+              className="absolute"
+              style={{
+                left: g.x,
+                top: g.y,
+                width: g.w,
+                height: g.h,
+                border: `${2 * u}px dashed #00B7FF`,
+                background: "rgba(0,183,255,0.10)",
+              }}
+            />
+          ))}
         </div>
       </div>
     </div>
@@ -157,9 +188,11 @@ interface BoardProps {
   onResult: (score: LayoutScore) => void;
   onSubmit: (score: LayoutScore) => void;
   submitting: boolean;
+  /** The attempt has been graded: lock the comparison view. */
+  finished: boolean;
 }
 
-function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: BoardProps) {
+function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting, finished }: BoardProps) {
   const [sizes, setSizes] = useState<Record<string, Size> | null>(null);
   const [pos, setPos] = useState<PosMap | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -182,6 +215,7 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
   posRef.current = pos;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const compareRef = useRef(false);
 
   const scale = Math.max(0.15, Math.min((stage.w - 24) / W, (stage.h - 24) / H));
   const compareScale = Math.max(0.08, Math.min((stage.w - 80) / 2 / W, (stage.h - 60) / H));
@@ -258,6 +292,10 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
     }));
   }, [poster, sizes, pos]);
 
+  // Live marks, updated on every move
+  const live = useMemo(() => (boxes.length > 0 ? scoreLayout(boxes, tolerance) : null), [boxes, tolerance]);
+  compareRef.current = compare;
+
   // ---- History -------------------------------------------------------------------
   const commit = useCallback((before: PosMap) => {
     pastRef.current.push(before);
@@ -297,21 +335,13 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
 
   const selectAll = useCallback(() => setSelected(poster.elements.map((e) => e.id)), [poster]);
 
-  const runCheck = useCallback(() => {
-    if (boxes.length === 0) return;
-    const res = scoreLayout(boxes, tolerance);
-    setChecked(res);
-    setSelected([]);
-    setCompare(true);
-    onResult(res);
-  }, [boxes, tolerance, onResult]);
-
   /** Score the layout as it is right now and hand it in (no separate Check needed). */
   const submitNow = useCallback(() => {
     if (boxes.length === 0) return;
     const res = scoreLayout(boxes, tolerance);
     setChecked(res);
     setSelected([]);
+    setCompare(true);
     onResult(res);
     onSubmit(res);
   }, [boxes, tolerance, onResult, onSubmit]);
@@ -426,6 +456,7 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (compareRef.current) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if ((mod && e.shiftKey && k === "z") || (mod && k === "y")) {
@@ -513,12 +544,15 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
         <div className="mr-auto min-w-0 text-[11px] text-zinc-300">
           <span className="font-bold text-white">{poster.title}</span>
           <span className="mx-1.5 text-zinc-600">·</span>
-          {compare ? "Your layout (left) vs a clean reference layout (right)." : poster.tip}
+          {compare ? "Original design (left) vs your design (right). Blue boxes = where each piece belongs." : poster.tip}
         </div>
         {compare ? (
-          <button type="button" onClick={() => setCompare(false)} className={toolBtn(false)}>
-            <PenLine className="h-3.5 w-3.5" /> Keep editing
-          </button>
+          !finished &&
+          !submitting && (
+            <button type="button" onClick={() => setCompare(false)} className={toolBtn(false)}>
+              <PenLine className="h-3.5 w-3.5" /> Keep editing
+            </button>
+          )
         ) : (
           <>
             <button type="button" onClick={undo} disabled={pastRef.current.length === 0} className={`${toolBtn(false)} disabled:opacity-40`} title="Undo (Ctrl+Z)">
@@ -538,28 +572,22 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
             </button>
           </>
         )}
-        <button type="button" onClick={reshuffle} className={toolBtn(false)} title="Scatter everything again">
-          <Shuffle className="h-3.5 w-3.5" /> Shuffle
-        </button>
         {!compare && (
-          <button
-            type="button"
-            onClick={runCheck}
-            disabled={!ready}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#E7FA8C] px-3.5 py-1.5 text-[11px] font-bold text-[#111113] disabled:opacity-40"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" /> Check layout
-          </button>
+          <>
+            <button type="button" onClick={reshuffle} className={toolBtn(false)} title="Scatter everything again">
+              <Shuffle className="h-3.5 w-3.5" /> Shuffle
+            </button>
+            <button
+              type="button"
+              onClick={submitNow}
+              disabled={!ready || submitting}
+              title="Hand in this layout and compare it with the original"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#F3834E] px-3.5 py-1.5 text-[11px] font-bold text-white transition hover:brightness-110 disabled:opacity-40"
+            >
+              <Send className="h-3.5 w-3.5" /> {submitting ? "Grading..." : "Submit"}
+            </button>
+          </>
         )}
-        <button
-          type="button"
-          onClick={submitNow}
-          disabled={!ready || submitting}
-          title="Hand in this layout and earn XP"
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#F3834E] px-3.5 py-1.5 text-[11px] font-bold text-white transition hover:brightness-110 disabled:opacity-40"
-        >
-          <Send className="h-3.5 w-3.5" /> {submitting ? "Grading..." : "Submit"}
-        </button>
       </div>
 
       <div className="flex">
@@ -576,8 +604,19 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
         >
           {compare && pos && sizes ? (
             <>
-              <PosterPreview poster={poster} positions={pos} scale={compareScale} title="Your layout" verdicts={checked?.alignment} />
-              <PosterPreview poster={poster} positions={targetPositions(poster, sizes)} scale={compareScale} title="Reference layout" />
+              <PosterPreview poster={poster} positions={targetPositions(poster, sizes)} scale={compareScale} title="Original design" accent="#E7FA8C" />
+              <PosterPreview
+                poster={poster}
+                positions={pos}
+                scale={compareScale}
+                title="Your design"
+                accent="#F3834E"
+                verdicts={(checked ?? live)?.alignment}
+                ghosts={poster.elements.map((el) => {
+                  const t = targetPositions(poster, sizes)[el.id];
+                  return { x: t.x, y: t.y, w: sizes[el.id].w, h: sizes[el.id].h };
+                })}
+              />
             </>
           ) : (
             <div style={{ width: W * scale, height: H * scale }} className="relative shadow-2xl">
@@ -652,7 +691,11 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
                         visibility: ready ? "visible" : "hidden",
                         cursor: drag ? "grabbing" : "move",
                         touchAction: "none",
-                        outline: isSel ? `${2 * u}px solid ${SELECT_COLOR}` : undefined,
+                        outline: isSel
+                          ? `${2 * u}px solid ${SELECT_COLOR}`
+                          : live?.alignment[el.id]
+                            ? `${1.5 * u}px solid rgba(34,197,94,0.85)`
+                            : undefined,
                         outlineOffset: 2 * u,
                       }}
                     >
@@ -735,43 +778,69 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
           )}
         </div>
 
-        {/* Result panel */}
-        {checked && (
-          <div className="w-[230px] shrink-0 border-l border-white/10 p-4 text-white">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Layout marks</div>
-            <div className="mt-1 flex items-baseline gap-1">
-              <span className={`font-mono text-4xl font-black ${checked.score >= LAYOUT_PASS_MARKS ? "text-[#E7FA8C]" : "text-[#F3834E]"}`}>
-                {checked.score}
-              </span>
-              <span className="text-sm font-bold text-zinc-500">/100</span>
+        {/* Marks panel: live while editing, final after submit */}
+        {(checked ?? live) && (() => {
+          const m = (compare ? checked : null) ?? live!;
+          const items: { label: string; value: string; good: boolean }[] = [
+            { label: "On a margin / centre", value: `${m.alignedPct}%`, good: m.alignedPct === 100 },
+            { label: "Same alignment", value: `${m.consistencyPct}%`, good: m.consistencyPct === 100 },
+            { label: "Reading order", value: `${m.orderPct}%`, good: m.orderPct === 100 },
+            { label: "Overlaps", value: String(m.overlaps), good: m.overlaps === 0 },
+            { label: "Outside safe area", value: String(m.outside), good: m.outside === 0 },
+          ];
+          const alignedCount = Object.values(m.alignment).filter(Boolean).length;
+          return (
+            <div className="w-[220px] shrink-0 border-l border-white/10 p-4 text-white">
+              <div className="flex items-center justify-between">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                  {compare ? "Final marks" : "Live marks"}
+                </div>
+                {!compare && <span className="h-2 w-2 animate-pulse rounded-full bg-[#22C55E]" title="Updates as you move" />}
+              </div>
+              <div className="mt-1 flex items-baseline gap-1">
+                <span className={`font-mono text-4xl font-black ${m.score >= LAYOUT_PASS_MARKS ? "text-[#E7FA8C]" : "text-[#F3834E]"}`}>
+                  {m.score}
+                </span>
+                <span className="text-sm font-bold text-zinc-500">/100</span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${m.score}%`, background: m.score >= LAYOUT_PASS_MARKS ? "#E7FA8C" : "#F3834E" }}
+                />
+              </div>
+              <div className="mt-1.5 text-xs font-semibold text-zinc-200">
+                {m.score >= 90 ? "Pixel-perfect layout!" : m.score >= LAYOUT_PASS_MARKS ? "Clean and aligned" : "Keep tidying"}
+              </div>
+              <div className="mt-0.5 text-[10.5px] text-zinc-400">
+                {alignedCount}/{poster.elements.length} pieces aligned
+              </div>
+              <ul className="mt-3 space-y-1.5 text-[11px]">
+                {items.map((it) => (
+                  <li key={it.label} className="flex items-center gap-1.5">
+                    <span className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[9px] font-black ${it.good ? "bg-[#22C55E] text-black" : "bg-[#FF3B30] text-white"}`}>
+                      {it.good ? "✓" : "!"}
+                    </span>
+                    <span className="flex-1 text-zinc-300">{it.label}</span>
+                    <span className="font-mono font-bold">{it.value}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-[10.5px] leading-snug text-zinc-400">
+                <span className="font-bold text-[#22C55E]">Green outline</span> = sitting on the left margin, centre or right
+                margin.{" "}
+                {compare ? (
+                  <>
+                    <span className="font-bold text-[#FF3B30]">Red dashed</span> = floating. <span className="font-bold text-[#00B7FF]">Blue boxes</span> show where it
+                    belongs.
+                  </>
+                ) : (
+                  <>Press <b className="text-zinc-200">Submit</b> to compare with the original.</>
+                )}
+              </p>
             </div>
-            <div className="mt-0.5 text-xs font-semibold text-zinc-200">
-              {checked.score >= 90 ? "Pixel-perfect layout!" : checked.score >= LAYOUT_PASS_MARKS ? "Clean and aligned" : "Keep tidying"}
-            </div>
-            <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-2 gap-y-1.5 text-[11px]">
-              <dt className="text-zinc-400">On a margin / centre</dt>
-              <dd className="text-right font-mono font-bold">{checked.alignedPct}%</dd>
-              <dt className="text-zinc-400">Same alignment</dt>
-              <dd className="text-right font-mono font-bold">{checked.consistencyPct}%</dd>
-              <dt className="text-zinc-400">Reading order</dt>
-              <dd className="text-right font-mono font-bold">{checked.orderPct}%</dd>
-              <dt className="text-zinc-400">Overlaps</dt>
-              <dd className="text-right font-mono font-bold">{checked.overlaps}</dd>
-              <dt className="text-zinc-400">Outside safe area</dt>
-              <dd className="text-right font-mono font-bold">{checked.outside}</dd>
-            </dl>
-            <p className="mt-3 text-[10.5px] leading-snug text-zinc-400">
-              <span className="font-bold text-[#22C55E]">Green</span> = on the left margin, centre or right margin.{" "}
-              <span className="font-bold text-[#FF3B30]">Red dashed</span> = floating. Compare with the reference, then
-              press <b className="text-zinc-200">Keep editing</b> to fix it.
-            </p>
-            {!compare && (
-              <button type="button" onClick={() => setCompare(true)} className="mt-3 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold hover:bg-white/20">
-                Show comparison
-              </button>
-            )}
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Shortcut strip */}
@@ -787,7 +856,7 @@ function LayoutBoard({ poster, tolerance, onResult, onSubmit, submitting }: Boar
 }
 
 // ============================================================================
-// Poster thumbnail (static, anchors resolved with CSS so no measuring is needed)
+// Start screen: numbered poster cards (the design stays hidden until you play)
 // ============================================================================
 
 export const POSTER_DIFFICULTY: Record<LayoutPoster["level"], DifficultyLevel> = {
@@ -796,32 +865,29 @@ export const POSTER_DIFFICULTY: Record<LayoutPoster["level"], DifficultyLevel> =
   Hard: "advanced",
 };
 
-function PosterThumb({ poster, width }: { poster: LayoutPoster; width: number }) {
-  const s = width / W;
+const LEVEL_STYLE: Record<LayoutPoster["level"], { bg: string; text: string }> = {
+  Easy: { bg: "linear-gradient(140deg,#1F2A12,#3B5216)", text: "text-lime-500" },
+  Medium: { bg: "linear-gradient(140deg,#2A2110,#5A3F12)", text: "text-amber-500" },
+  Hard: { bg: "linear-gradient(140deg,#2A1410,#5E2414)", text: "text-[#F3834E]" },
+};
+
+/** Scattered placeholder bars: hints "messy layout" without showing the poster. */
+function ScatterArt({ seed }: { seed: number }) {
+  const bars = Array.from({ length: 7 }, (_, i) => {
+    const r = (n: number) => ((Math.sin(seed * 97 + i * 31 + n * 13) + 1) / 2);
+    return { x: 8 + r(1) * 46, y: 10 + i * 11.5 + r(2) * 3, w: 18 + r(3) * 30, h: i === 1 || i === 2 ? 7 : 3.5 };
+  });
   return (
-    <div className="relative overflow-hidden rounded-xl" style={{ width, height: H * s }}>
-      <div className="pointer-events-none absolute left-0 top-0 origin-top-left" style={{ width: W, height: H, transform: `scale(${s})` }}>
-        <div className="absolute inset-0">{poster.background}</div>
-        {poster.elements.map((el) => (
-          <div
-            key={el.id}
-            className="absolute"
-            style={{
-              top: el.y,
-              left: el.anchor === "right" ? undefined : el.x,
-              right: el.anchor === "right" ? W - el.x : undefined,
-              transform: el.anchor === "center" ? "translateX(-50%)" : undefined,
-            }}
-          >
-            {el.node}
-          </div>
-        ))}
-      </div>
-    </div>
+    <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="none">
+      <rect x={10} y={8} width={80} height={84} fill="none" stroke="#fff" strokeOpacity={0.18} strokeDasharray="2 2" strokeWidth={0.6} />
+      {bars.map((b, i) => (
+        <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx={1.2} fill="#fff" fillOpacity={i === 1 || i === 2 ? 0.22 : 0.12} />
+      ))}
+    </svg>
   );
 }
 
-/** The four posters as cards on the game's start screen: click one to play it. */
+/** The four posters as numbered cards on the game's start screen: click one to play it. */
 export function LayoutPosterPicker({
   onPick,
   scores,
@@ -830,9 +896,10 @@ export function LayoutPosterPicker({
   scores: Record<string, number>;
 }) {
   return (
-    <div className={`grid grid-cols-2 gap-3 lg:grid-cols-4 ${POSTER_FONT_VARIABLES}`}>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {LAYOUT_POSTERS.map((p, idx) => {
         const score = scores[p.slug];
+        const lv = LEVEL_STYLE[p.level];
         return (
           <button
             key={p.slug}
@@ -840,11 +907,15 @@ export function LayoutPosterPicker({
             onClick={() => onPick(p.slug, POSTER_DIFFICULTY[p.level])}
             className="group flex flex-col gap-2 rounded-2xl border-2 border-zinc-200 bg-white p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[#F47A42] hover:shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
           >
-            <div className="relative w-full overflow-hidden rounded-xl">
-              <div className="aspect-[4/5] w-full">
-                <PosterThumbFill poster={p} />
+            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl" style={{ background: lv.bg }}>
+              <div className="absolute inset-0 opacity-80 transition group-hover:opacity-40">
+                <ScatterArt seed={idx + 1} />
               </div>
-              <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100">
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="font-display text-6xl font-black text-white/90">{idx + 1}</span>
+                <span className="mt-1 text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">Poster</span>
+              </div>
+              <span className="absolute inset-x-0 bottom-3 flex justify-center opacity-0 transition group-hover:opacity-100">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E7FA8C] px-3 py-1.5 text-xs font-bold text-[#111113]">
                   <Play className="h-3.5 w-3.5" /> Play
                 </span>
@@ -855,21 +926,9 @@ export function LayoutPosterPicker({
                 </span>
               )}
             </div>
-            <div className="px-0.5">
-              <div className="text-sm font-bold text-zinc-900 dark:text-white">
-                {idx + 1}. {p.title}
-              </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
-                <span
-                  className={`font-semibold ${
-                    p.level === "Easy" ? "text-lime-600" : p.level === "Medium" ? "text-amber-500" : "text-[#F3834E]"
-                  }`}
-                >
-                  {p.level}
-                </span>
-                <span className="text-zinc-400">·</span>
-                <span className="line-clamp-1 text-zinc-500">{p.tip}</span>
-              </div>
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-sm font-bold text-zinc-900 dark:text-white">Poster {idx + 1}</span>
+              <span className={`text-[11px] font-semibold ${lv.text}`}>{p.level}</span>
             </div>
           </button>
         );
@@ -878,27 +937,11 @@ export function LayoutPosterPicker({
   );
 }
 
-/** Thumbnail that fills its (4:5) parent's width. */
-function PosterThumbFill({ poster }: { poster: LayoutPoster }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [w, setW] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const fit = () => setW(el.getBoundingClientRect().width);
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return <div ref={ref} className="h-full w-full">{w > 0 && <PosterThumb poster={poster} width={w} />}</div>;
-}
-
 // ============================================================================
 // Game: one poster (picked on the start screen) + submit
 // ============================================================================
 
-export function LayoutFixerGame({ difficulty, onSubmitAttempt, submitting, variant }: GameComponentProps) {
+export function LayoutFixerGame({ difficulty, onSubmitAttempt, submitting, variant, finished = false }: GameComponentProps) {
   const poster = LAYOUT_POSTERS.find((p) => p.slug === variant) ?? LAYOUT_POSTERS[0];
   const tolerance = LAYOUT_TOLERANCE[difficulty] ?? LAYOUT_TOLERANCE.beginner;
 
@@ -927,6 +970,7 @@ export function LayoutFixerGame({ difficulty, onSubmitAttempt, submitting, varia
         onResult={() => {}}
         onSubmit={handleSubmit}
         submitting={submitting}
+        finished={finished}
       />
     </div>
   );

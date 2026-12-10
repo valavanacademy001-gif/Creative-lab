@@ -8,6 +8,8 @@ export interface GameComponentProps {
   submitting: boolean;
   /** Optional sub-level picked before the session starts (e.g. one Layout Fixer poster). */
   variant?: string;
+  /** The attempt has been graded (the game may keep showing its result view). */
+  finished?: boolean;
 }
 
 export interface GameRegistryItem {

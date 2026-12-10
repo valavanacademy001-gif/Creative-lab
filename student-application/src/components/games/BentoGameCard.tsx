@@ -15,6 +15,7 @@ import {
   Type,
   Zap,
   LayoutTemplate,
+  ALargeSmall,
 } from "lucide-react";
 
 interface BentoGameCardProps {
@@ -48,6 +49,8 @@ const CARD_THEMES: Record<string, CardThemeSpec> = {
   "optical-hex-eye": { tone: "white-peach", icon: Crosshair },
   "pen-master": { tone: "lime", icon: PenTool },
   "layout-fixer": { tone: "peach", icon: LayoutTemplate },
+  "font-pairing": { tone: "white-lime", icon: ALargeSmall },
+  "color-combo": { tone: "coral", icon: Palette },
 };
 
 const TONE_STYLES: Record<

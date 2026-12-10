@@ -1,6 +1,8 @@
 import type { DifficultyLevel, SkillCategory } from "@/types/database";
 import { computeVerifiedGameXp } from "@/lib/gamification/levels";
 import { evaluateKernStage, KERN_LEVELS } from "./kern-levels";
+import { getBriefRule, parsePairingChoice, scoreFontPairing } from "./font-pairing";
+import { scoreComboPayload } from "./color-combo";
 
 export interface VerifiedScoreResult {
   score: number;
@@ -553,6 +555,46 @@ export function scoreGameAttemptServerSide(
         skillDeltas: [
           { skill: "observation", score },
           { skill: "visual_thinking", score },
+        ],
+      };
+    }
+
+    case "color-combo": {
+      // Re-score from the student's picks; never trust a score sent by the browser
+      const { round, score } = scoreComboPayload(payload);
+      const title = typeof payload.roundTitle === "string" ? payload.roundTitle.slice(0, 30) : "Round";
+      return {
+        score,
+        maxScore: 100,
+        xpAwarded: computeVerifiedGameXp(baseXp, difficulty, score),
+        evaluationStatus: "auto_scored",
+        feedback: round ? `Color Combo · ${title}: ${score}/100 colour marks.` : "Color Combo: the submission could not be read.",
+        skillDeltas: [
+          { skill: "visual_thinking", score },
+          { skill: "observation", score },
+          { skill: "creative_confidence", score },
+        ],
+      };
+    }
+
+    case "font-pairing": {
+      // Re-score from the student's actual choices; never trust a score sent by the browser
+      const rule = getBriefRule(String(payload.brief ?? ""));
+      const choice = parsePairingChoice(payload.choice);
+      // Basic sessions (beginner) grade the font pair only; every other level grades everything
+      const mode = difficulty === "beginner" ? "basic" : "advanced";
+      const score = rule && choice ? scoreFontPairing(rule, choice, mode).score : 0;
+      const title = typeof payload.briefTitle === "string" ? payload.briefTitle.slice(0, 30) : "Brief";
+      return {
+        score,
+        maxScore: 100,
+        xpAwarded: computeVerifiedGameXp(baseXp, difficulty, score),
+        evaluationStatus: "auto_scored",
+        feedback: rule && choice ? `Font Pairing · ${title}: ${score}/100 typography marks.` : "Font Pairing: the submission could not be read.",
+        skillDeltas: [
+          { skill: "visual_thinking", score },
+          { skill: "observation", score },
+          { skill: "creative_confidence", score },
         ],
       };
     }

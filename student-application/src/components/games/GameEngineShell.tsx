@@ -34,6 +34,16 @@ import { OpticalHexGame } from "./implementations/OpticalHexGame";
 import { PenToolGame } from "./implementations/PenToolGame";
 import { LayoutFixerGame, LayoutPosterPicker } from "./implementations/LayoutFixerGame";
 import { LAYOUT_POSTERS } from "./implementations/layout-posters";
+import { FontBriefPicker, FontPairingGame } from "./implementations/FontPairingGame";
+import { FONT_VARIANTS } from "@/lib/game-engine/font-pairing";
+import { ColorComboGame, ColorRoundPicker } from "./implementations/ColorComboGame";
+import { COMBO_ROUNDS } from "@/lib/game-engine/color-combo";
+
+const LEVEL_TO_DIFFICULTY: Record<"Easy" | "Medium" | "Hard", DifficultyLevel> = {
+  Easy: "beginner",
+  Medium: "intermediate",
+  Hard: "advanced",
+};
 import { DynamicActivityRenderer } from "./implementations/DynamicActivityRenderer";
 
 interface SubmissionOutcome {
@@ -65,7 +75,15 @@ export function GameEngineShell({
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<SubmissionOutcome | null>(null);
   // Games with sub-levels (Layout Fixer posters) pick one on the start screen instead of a difficulty
-  const usesVariants = game.templateType === "layout_fixer";
+  const variantSpec =
+    game.templateType === "layout_fixer"
+      ? { items: LAYOUT_POSTERS as { slug: string; level: "Easy" | "Medium" | "Hard" }[], noun: "Poster", pick: "Pick a poster to fix" }
+      : game.templateType === "font_pairing"
+        ? { items: FONT_VARIANTS as { slug: string; level: "Easy" | "Medium" | "Hard"; label?: string }[], noun: "Brief", pick: "Pick a mode and a design brief" }
+        : game.templateType === "color_combo"
+          ? { items: COMBO_ROUNDS.map((r, i) => ({ slug: r.slug, level: r.level, label: r.poster ? `Poster ${i - 3}` : `Quiz ${i + 1}` })), noun: "Round", pick: "Easy: match the colours · Advanced: colour the poster" }
+          : null;
+  const usesVariants = variantSpec !== null;
   const [variant, setVariant] = useState<string | undefined>(undefined);
   const [variantScores, setVariantScores] = useState<Record<string, number>>({});
   const [completedDifficulties, setCompletedDifficulties] = useState<
@@ -272,6 +290,7 @@ export function GameEngineShell({
       onSubmitAttempt: handleSubmitAttempt,
       submitting,
       variant,
+      finished: lifecycle === "completed",
     };
 
     switch (game.templateType) {
@@ -303,6 +322,10 @@ export function GameEngineShell({
         return <PenToolGame {...commonProps} />;
       case "layout_fixer":
         return <LayoutFixerGame {...commonProps} />;
+      case "font_pairing":
+        return <FontPairingGame {...commonProps} />;
+      case "color_combo":
+        return <ColorComboGame {...commonProps} />;
       default:
         return <DynamicActivityRenderer {...commonProps} instructions={game.instructions} />;
     }
@@ -314,7 +337,9 @@ export function GameEngineShell({
   const isStudioGame =
     game.templateType === "pen_master" ||
     game.templateType === "kern_master" ||
-    game.templateType === "layout_fixer";
+    game.templateType === "layout_fixer" ||
+    game.templateType === "font_pairing" ||
+    game.templateType === "color_combo";
   const compactPenPlay = isStudioGame && lifecycle === "in_progress";
   const containerWidthClass = compactPenPlay
     ? "w-full"
@@ -322,8 +347,8 @@ export function GameEngineShell({
       ? "max-w-6xl"
       : "max-w-4xl";
 
-  const variantIdx = LAYOUT_POSTERS.findIndex((p) => p.slug === variant);
-  const nextPoster = usesVariants && variantIdx >= 0 ? LAYOUT_POSTERS[variantIdx + 1] ?? null : null;
+  const variantIdx = variantSpec ? variantSpec.items.findIndex((p) => p.slug === variant) : -1;
+  const nextPoster = variantSpec && variantIdx >= 0 ? variantSpec.items[variantIdx + 1] ?? null : null;
   const nextDifficulty: DifficultyLevel | null = usesVariants
     ? null
     : difficulty === "beginner"
@@ -342,7 +367,7 @@ export function GameEngineShell({
             className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
-            {lifecycle === "not_started" ? "Back" : usesVariants ? "Back to Posters" : "Back to Difficulty"}
+            {lifecycle === "not_started" ? "Back" : variantSpec ? `Back to ${variantSpec.noun}s` : "Back to Difficulty"}
           </button>
 
           <div className="flex items-center gap-2">
@@ -456,13 +481,16 @@ export function GameEngineShell({
               </div>
             </div>
 
-            {usesVariants ? (
+            {variantSpec ? (
               <div>
-                <div className="mb-2 text-xs font-semibold uppercase text-zinc-500">Pick a poster to fix</div>
-                <LayoutPosterPicker
-                  scores={variantScores}
-                  onPick={(slug, lvl) => void startSession(lvl, slug)}
-                />
+                <div className="mb-2 text-xs font-semibold uppercase text-zinc-500">{variantSpec.pick}</div>
+                {game.templateType === "font_pairing" ? (
+                  <FontBriefPicker scores={variantScores} onPick={(slug, lvl) => void startSession(lvl, slug)} />
+                ) : game.templateType === "color_combo" ? (
+                  <ColorRoundPicker scores={variantScores} onPick={(slug, lvl) => void startSession(lvl, slug)} />
+                ) : (
+                  <LayoutPosterPicker scores={variantScores} onPick={(slug, lvl) => void startSession(lvl, slug)} />
+                )}
               </div>
             ) : (
             <>
@@ -509,7 +537,10 @@ export function GameEngineShell({
         )}
 
         {/* Lifecycle State 2/3: In Progress or Submitting */}
-        {(lifecycle === "in_progress" || lifecycle === "submitted") && renderGameBody()}
+        {(lifecycle === "in_progress" ||
+          lifecycle === "submitted" ||
+          (usesVariants && lifecycle === "completed")) &&
+          renderGameBody()}
 
         {/* Lifecycle State 4/5: Completed & Verified */}
         {lifecycle === "completed" && outcome && (
@@ -555,14 +586,11 @@ export function GameEngineShell({
                 <Button
                   type="button"
                   onClick={() =>
-                    void startSession(
-                      nextPoster.level === "Easy" ? "beginner" : nextPoster.level === "Medium" ? "intermediate" : "advanced",
-                      nextPoster.slug,
-                    )
+                    void startSession(LEVEL_TO_DIFFICULTY[nextPoster.level], nextPoster.slug)
                   }
                   className="bg-[#E7FA8C] font-bold text-[#111113] hover:brightness-95"
                 >
-                  <Play className="h-4 w-4" /> Next poster: {nextPoster.title} →
+                  <Play className="h-4 w-4" /> Next: {(nextPoster as { label?: string }).label ?? `${variantSpec?.noun} ${variantIdx + 2}`} →
                 </Button>
               )}
               {nextDifficulty && (
@@ -579,7 +607,7 @@ export function GameEngineShell({
                 variant="outline"
                 onClick={handleBackClick}
               >
-                <RotateCcw className="h-4 w-4" /> {usesVariants ? "All Posters" : "Replay Game"}
+                <RotateCcw className="h-4 w-4" /> {variantSpec ? `All ${variantSpec.noun}s` : "Replay Game"}
               </Button>
               <Link
                 href="/student"

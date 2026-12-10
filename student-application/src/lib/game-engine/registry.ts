@@ -188,6 +188,34 @@ export const ALL_GAME_DEFINITIONS: GameRegistryItem[] = [
     timeLimitsSeconds: { beginner: 900, intermediate: 720, advanced: 600 },
   },
   {
+    slug: "font-pairing",
+    title: "Font Pairing Studio",
+    description:
+      "Pick the right Google font pair for real client briefs, then set heading, subtext and paragraph sizes like a pro.",
+    category: "visual_thinking",
+    templateType: "font_pairing",
+    skillMapping: ["visual_thinking", "observation", "creative_confidence"],
+    instructions:
+      "Read the brief, then choose 1 bold display font for the heading and 1 clean text font for the subtext and paragraph. Set each size inside the green target band. Wrong fonts turn red; live marks update on the right.",
+    baseXp: 30,
+    evaluationMode: "auto",
+    timeLimitsSeconds: { beginner: 600, intermediate: 480, advanced: 360 },
+  },
+  {
+    slug: "color-combo",
+    title: "Color Combo",
+    description:
+      "Spot the colour that pairs best, then fill outlined posters with the right background, text and accent colours.",
+    category: "visual_thinking",
+    templateType: "color_combo",
+    skillMapping: ["visual_thinking", "observation", "creative_confidence"],
+    instructions:
+      "Easy quizzes: one colour is given, pick the option that pairs with it. Posters: choose a colour from the palette and click the background, text and elements to fill them. Wrong colours turn red; live marks update on the right.",
+    baseXp: 30,
+    evaluationMode: "auto",
+    timeLimitsSeconds: { beginner: 480, intermediate: 600, advanced: 600 },
+  },
+  {
     slug: "pen-master",
     title: "Pen Tool Master",
     description:
@@ -207,7 +235,7 @@ export const ALL_GAME_DEFINITIONS: GameRegistryItem[] = [
  * Games live in the app, in display order (first = shown first).
  * To bring a parked game back, add its slug here.
  */
-export const ACTIVE_GAME_SLUGS = ["pen-master", "kern-master", "layout-fixer"] as const;
+export const ACTIVE_GAME_SLUGS = ["pen-master", "kern-master", "font-pairing", "color-combo", "layout-fixer"] as const;
 
 /** Games shown to students. */
 export const GAME_REGISTRY: GameRegistryItem[] = ACTIVE_GAME_SLUGS.map((slug) => {
